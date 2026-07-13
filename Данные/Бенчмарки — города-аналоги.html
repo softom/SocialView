@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Города-аналоги и драйверы ревитализации — Практика 2026</title>
+<style>
+  :root{
+    --bg:#f7f7f5; --card:#ffffff; --ink:#1a1a1a; --muted:#6b6b6b;
+    --line:#e5e5e0; --accent:#7a3b2e; --accent-soft:#f0e6e2;
+    --gold:#b8860b; --chip:#efece7;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#16161a; --card:#1e1e24; --ink:#ececec; --muted:#a0a0a8;
+      --line:#2e2e36; --accent:#d98b6f; --accent-soft:#2a211d;
+      --gold:#d4a63c; --chip:#2a2a32;
+    }
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1040px; margin:0 auto; padding:32px 20px 80px}
+  header{border-bottom:2px solid var(--accent); padding-bottom:18px; margin-bottom:28px}
+  .kicker{color:var(--accent); font-weight:700; letter-spacing:.08em; text-transform:uppercase; font-size:12px; margin:0 0 6px}
+  h1{font-size:30px; line-height:1.2; margin:0 0 10px; font-weight:800}
+  .lede{color:var(--muted); font-size:17px; margin:0; max-width:78ch}
+  h2{font-size:21px; margin:40px 0 14px; font-weight:750}
+  h2 .num{color:var(--accent)}
+  p{max-width:80ch}
+  .thesis{
+    background:var(--accent-soft); border-left:4px solid var(--accent);
+    padding:14px 18px; border-radius:0 8px 8px 0; margin:18px 0; font-size:16px;
+  }
+  .tablewrap{overflow-x:auto; margin:18px 0; border:1px solid var(--line); border-radius:12px; background:var(--card)}
+  table{border-collapse:collapse; width:100%; min-width:820px; font-size:14.5px}
+  th,td{text-align:left; padding:12px 14px; border-bottom:1px solid var(--line); vertical-align:top}
+  thead th{background:var(--chip); font-weight:700; font-size:12.5px; letter-spacing:.02em; text-transform:uppercase; color:var(--muted)}
+  tbody tr:last-child td{border-bottom:none}
+  .city{font-weight:700; white-space:nowrap}
+  .city small{display:block; font-weight:400; color:var(--muted); font-size:12px}
+  .pop{white-space:nowrap; font-variant-numeric:tabular-nums; color:var(--muted)}
+  .match-hi{color:var(--accent); font-weight:600}
+  .result{color:var(--ink)}
+  .cards{display:grid; gap:16px; grid-template-columns:1fr}
+  @media(min-width:720px){.cards{grid-template-columns:repeat(3,1fr)}}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px}
+  .card .rank{font-size:13px; font-weight:700; color:var(--accent); margin:0 0 6px}
+  .card h3{margin:0 0 8px; font-size:17px}
+  .card p{font-size:14px; color:var(--muted); margin:0}
+  .stack{background:var(--accent-soft); border-radius:12px; padding:18px 20px; margin:18px 0}
+  .stack b{color:var(--accent)}
+  a{color:var(--accent); text-decoration:none; border-bottom:1px solid transparent}
+  a:hover{border-bottom-color:var(--accent)}
+  .sources{font-size:13px; color:var(--muted); line-height:2}
+  .sources a{margin-right:2px}
+  footer{margin-top:48px; padding-top:18px; border-top:1px solid var(--line); color:var(--muted); font-size:13px}
+  .tag{display:inline-block; background:var(--chip); color:var(--muted); border-radius:20px; padding:2px 10px; font-size:12px; margin-right:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="kicker">Практика 2026 · Ревитализация · Кейсы-аналоги · Михайлов &amp; Рыбное</p>
+    <h1>Города-аналоги и концепции, изменившие их состояние</h1>
+    <p class="lede">Выборка сопоставимых городов и градостроительных концепций под два наших кейса: чем «завести» изолированный <b>Михайлов</b> (драйвер + стратегия стабилизации) и как растущему спутнику <b>Рыбному</b> сохранить лицо, не став безликим спальником.</p>
+  </header>
+
+  <div class="stack" style="background:var(--accent-soft)">
+    <b>📋 Резюме для команд.</b> Драйвер — <b>не объект, а модель</b>. По нашим кейсам:
+    <ul style="margin:10px 0 8px; padding-left:22px">
+      <li><b>Михайлов</b> (изолированный, убывающий): честная цель — <b>не рост, а управляемая стабилизация</b>. Стек: кружево как креативная индустрия (модель Крестцов) + гранты-НКО (Тотьма) + идентичность-перевёртыш (Урюпинск / Альтена / Камияма).</li>
+      <li><b>Рыбное</b> (растущий спутник): население уже восполнено — задача <b>не раствориться в спальник</b>. Рычаги: присвоить ж/д-характер (Свиндон), стать воротами-перехватчиком (Кавагоэ), планировать против безликости + продукт-якорь (Делфт), улучшать сам «Двор» (Потсдам).</li>
+    </ul>
+    <b>Три города — три глагола:</b> Суздаль — управлять <b>успехом</b>; Рыбное — <b>ростом</b>; Михайлов — <b>сжатием</b>.
+  </div>
+  <div class="thesis"><b>Главный вывод выборки:</b> драйвер — это <b>не объект, а модель</b>. Ни один из этих городов не «построил достопримечательность» — каждый выбрал <b>механизм</b> (промысел-индустрия, гранты-НКО, бренд-идентичность, меценат-среда).</div>
+
+  <h2>Выборка сопоставимых городов</h2>
+  <p style="color:var(--muted); font-size:14px; margin:0 0 4px">Отранжировано по близости к Михайлову (нас. ~9,6 тыс. · 68 км от Рязани · стык трёх областей · промысел = цветное кружево). 🎯 — прямой аналог.</p>
+  <div class="tablewrap">
+  <table>
+    <thead>
+      <tr><th>Город</th><th>Нас.</th><th>Сходство с Михайловом</th><th>Драйвер / концепция</th><th>Результат</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="city">Крестцы <small>Новгородская обл.</small></td>
+        <td class="pop">~8 тыс.</td>
+        <td><span class="match-hi">🎯 почти двойник:</span> пгт, промысел-вышивка (крестецкая строчка)</td>
+        <td>Частный инвестор возродил умиравшую фабрику → промысел стал <b>креативной индустрией</b>: коллекции текстиля, линия одежды, коллабы с люкс-брендами</td>
+        <td class="result">Фабрика ожила после 20 лет клинической смерти; продукт едет по миру — туриста везти не надо</td>
+      </tr>
+      <tr>
+        <td class="city">Тотьма <small>Вологодская обл.</small></td>
+        <td class="pop"><b>8,6 тыс.</b></td>
+        <td><span class="match-hi">🎯 ближайший по размеру</span> + Русский Север, в стороне от магистралей</td>
+        <td><b>Грантово-НКО-экосистема</b>: 26 действующих НКО, ~200 млн ₽ грантов, реставрация, музеи, «тотемское барокко» как бренд</td>
+        <td class="result">Турпоток 60k→125k за 3 года; 2-е место в РФ по музеям на душу; сильное сообщество</td>
+      </tr>
+      <tr>
+        <td class="city">Мышкин <small>Ярославская обл.</small></td>
+        <td class="pop">~5,7 тыс.</td>
+        <td>малый, в стороне от трасс</td>
+        <td><b>Бренд из ничего</b>: имя города → символ «мышь» → Музей мыши (идея журналиста + акад. Лихачёва)</td>
+        <td class="result">Туристов в десятки раз больше населения; инфраструктура вокруг одного символа</td>
+      </tr>
+      <tr>
+        <td class="city">Урюпинск <small>Волгоградская обл.</small></td>
+        <td class="pop">~37 тыс.</td>
+        <td>«глубинка», синоним провинции-«дыры»</td>
+        <td><b>Бренд-перевёртыш</b> «Столица российской провинции»: минус (изоляция) → айдентика; товарный знак, муниципальная программа, методичка «Делай как Урюпинск»</td>
+        <td class="result">Жители стали гордиться; город на карте; тиражируемая модель</td>
+      </tr>
+      <tr>
+        <td class="city">Сатка <small>Челябинская обл.</small></td>
+        <td class="pop">~40 тыс.</td>
+        <td>моногород, депопуляция</td>
+        <td><b>Меценат (Магнезит) + стрит-арт-фестиваль</b> «Моя Сатка»: 50+ муралов, благоустройство среды</td>
+        <td class="result"><b>«Люди перестали уезжать»</b>, качество среды выросло — ретеншн, а не турпоток</td>
+      </tr>
+      <tr>
+        <td class="city">Семёнов <small>Нижегородская обл.</small></td>
+        <td class="pop">~24 тыс.</td>
+        <td>промысел-якорь</td>
+        <td><b>Промысел как отрасль</b>: «столица золотой хохломы», фабрика + туризм + статус НХП</td>
+        <td class="result">Устойчивая занятость + идентичность вокруг ремесла</td>
+      </tr>
+      <tr>
+        <td class="city">Никола-Ленивец <small>Калужская обл.</small></td>
+        <td class="pop">деревня</td>
+        <td><span class="match-hi">🎯 «из ниоткуда»</span> — тупик, ноль потока</td>
+        <td><b>Совриск + фестиваль «Архстояние»</b>: 30+ арт-объектов на 600 га</td>
+        <td class="result">30 тыс. гостей в тупиковую деревню — гравитация создана с нуля культурным якорем</td>
+      </tr>
+      <tr>
+        <td class="city">«Пустая Испания» / Санта-Фьора <small>Италия, Тоскана</small></td>
+        <td class="pop">сёла</td>
+        <td>депопуляция + изоляция</td>
+        <td><b>Удалёнщики против вымирания</b>: 77 муниципалитетов, коворкинги, быстрый интернет, до $3,5k подъёмных, smart-village</td>
+        <td class="result">Приток людей/навыков, рост качества среды — «город не на потоке, но в сети»</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h2>Что из этого — драйвер для Михайлова</h2>
+  <p>Три модели ложатся точно и все опираются на наш диагноз по данным: <b>кружево — единственный живой самоорганизованный организм</b> города, а недовольство жителей = среда и изоляция, а не «мало музеев».</p>
+  <div class="cards">
+    <div class="card">
+      <p class="rank">🥇 Основной драйвер</p>
+      <h3>Модель Крестцов — кружево как креативная индустрия</h3>
+      <p>Крестецкая строчка и михайловское кружево — один класс. Путь: не музей за стеклом, а живая фабрика-бренд (современные коллекции, линия одежды, коллаборации). Продукт едет туда, куда турист не едет — снимает проклятие изоляции. Грунтовано данными: единственный живой голос Михайлова в сети — именно кружевное производство.</p>
+    </div>
+    <div class="card">
+      <p class="rank">🥈 Финансовый двигатель</p>
+      <h3>Модель Тотьмы — гранты и НКО</h3>
+      <p>Ближайший размерный аналог (8,6 тыс.), тоже в стороне от потоков. Вытянулась институциональной ёмкостью: 26 НКО подняли 200 млн ₽ грантов. Драйвер — сообщество, умеющее упаковывать проекты. Обходит слабый муниципалитет («власть не реагирует», нищий бюджет — из наших данных).</p>
+    </div>
+    <div class="card">
+      <p class="rank">🥉 Слой ретеншна</p>
+      <h3>Модель Урюпинска — идентичность-перевёртыш</h3>
+      <p>Михайлов на стыке трёх областей и «ничей» — тот минус, что Урюпинск сделал брендом. Драйвер — гордость как удержание молодёжи: «пограничный город-крепость», «столица цветного кружева», две горы. Стоит копейки, работает на депопуляцию — наш приоритет №1.</p>
+    </div>
+  </div>
+
+  <div class="stack">
+    <b>Рекомендованный стек для Михайлова:</b> база <b>#1 (кружево-индустрия)</b> как экономический двигатель + <b>#3 (идентичность)</b> как дешёвый слой ретеншна, с <b>#2 (НКО-гранты)</b> как способом это финансировать в обход бюджета. Сатка и Никола-Ленивец — вдохновение, но требуют мецената / сильного культурного продюсера, которого у Михайлова пока нет → в резерв.
+  </div>
+
+  <h2>Кейсы успешной стабилизации <span style="font-weight:400;color:var(--muted);font-size:16px">(управляемое сжатие, а не рост)</span></h2>
+  <div class="thesis"><b>Смена цели:</b> успех здесь — не «+население», а <b>замедлить убыль, удержать людей и поднять качество жизни оставшихся</b>, подогнав город под реальный размер («right-sizing»). Эти города доказали, что так можно — и это признанная школа урбанистики (smart shrinkage / управляемое сжатие).</div>
+  <div class="tablewrap">
+  <table>
+    <thead>
+      <tr><th>Город</th><th>Нас.</th><th>Что сделали (стратегия сжатия)</th><th>Результат</th><th>Урок для Михайлова</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="city">Альтена <small>Германия</small></td>
+        <td class="pop"><b>~17 тыс.</b></td>
+        <td><span class="match-hi">🎯 ближайший масштаб.</span> Сократили <b>объём</b> услуг, но <b>улучшили оставшиеся</b>; нашли недооценённые активы; активировали жителей; временные функции для пустырей; приняли мигрантов (450 с 2013)</td>
+        <td class="result">20 лет убыли развёрнуты — <b>население растёт с 2015</b>; «Good Practice» URBACT (2017); первая нацпремия Германии за интеграцию</td>
+        <td>«меньше, но лучше» + приток людей + гражданский активизм важнее бюджета</td>
+      </tr>
+      <tr>
+        <td class="city">Камияма <small>Япония</small></td>
+        <td class="pop">~5 тыс.</td>
+        <td><span class="match-hi">🎯 «город в сети».</span> «Креативная депопуляция»: <b>сателлит-офисы в пустых домах</b>, арт-резиденции, food-hub; НКО «Green Valley» ведёт заселение</td>
+        <td class="result">16 компаний открыли офисы; <b>рост населения в 2011</b> — в год, когда Япония в целом начала убывать; Forbes Japan #2 среди инновационных городов</td>
+        <td>прямое подтверждение ростка «удалёнка + креативный класс» и «третьих мест»</td>
+      </tr>
+      <tr>
+        <td class="city">Тояма <small>Япония</small></td>
+        <td class="pop">крупный</td>
+        <td><b>Компактный город</b>: концентрация функций и жилья вокруг обновлённого трамвая (LRT), «Odekake»-проездной для 65+</td>
+        <td class="result">Доля живущих в центре 28%→32%; поездки пожилых <b>+350%</b>; инфраструктура подогнана под стареющее население</td>
+        <td>right-size: концентрировать качество в живом центре, не размазывать на всё (наш сигнал: сёла «отрезаны»)</td>
+      </tr>
+      <tr>
+        <td class="city">Лейпциг <small>Германия</small></td>
+        <td class="pop">крупный</td>
+        <td><b>Рано признали сжатие</b> и «превратили в шанс»: сохранение наследия, зелёные пространства на месте сноса, микро-иерархия центров, обновление ядра</td>
+        <td class="result">Стабилизация и <b>возврат к росту</b> после 2000-х («Phoenix city») <span style="color:var(--muted)">— но окраины-«панельки» отставали</span></td>
+        <td>признать сжатие рано → стабилизировать; следить за равномерностью</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="stack" style="background:var(--chip)">
+    <b>Честная оговорка.</b> Успешная стабилизация возможна, но её условие — <b>инструменты</b> (гранты/НКО, право, устойчивая воля), а не красивый лозунг. Знаменитые планы сжатия <b>Янгстауна-2010</b> и отчасти Лейпцига остались «cautionary tale» там, где инструментов и равномерности не хватило (центр вытянули, окраины бросили). Ставка Михайлова — на то, что <b>не требует большого бюджета и не зависит от одного мэра</b>: промысел-занятость, гранты-НКО (модель Тотьмы), идентичность.
+  </div>
+  <div class="thesis" style="border-left-color:var(--gold)">
+    <b>Три города — три глагола.</b> Суздаль — управлять <b>успехом</b> (разгрузить ядро); Рыбное — управлять <b>ростом</b> (направить поток); <b>Михайлов — управлять сжатием (стабилизировать)</b>. Это не поражение, а честный и профессиональный выбор цели.
+  </div>
+
+  <h2 style="border-top:2px solid var(--accent); padding-top:24px; margin-top:48px">Рыбное — спутник, который вырос <span style="font-weight:400;color:var(--muted);font-size:16px">и сохранил лицо</span></h2>
+  <div class="thesis"><b>Другая задача.</b> Рыбное население уже восполнило (+15% за 2010-е — агломерация подтягивает спутник). Его враг — не депопуляция, а <b>взаимозаменяемость</b>: раствориться в безликий спальник Рязани. Вопрос: как растущий спутник <b>сохраняет индивидуальность</b>? Эти спутники ответили — и все четверо усиливают наш сценарий «Двор + Ворота».</div>
+  <div class="tablewrap">
+  <table>
+    <thead>
+      <tr><th>Город</th><th>Связь с ядром</th><th>Как сохранил лицо</th><th>Урок для Рыбного</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="city">Свиндон <small>Великобритания</small></td>
+        <td><span class="match-hi">🎯 ж/д-город</span> Great Western Railway</td>
+        <td>Превратил <b>саму железную дорогу в идентичность</b>: STEAM-музей ж/д + сохранённая «Railway Village» (Heritage Action Zone). Из аграрной деревни в 1,5 тыс. вырос в индустриальный центр — и владеет своей ж/д-историей</td>
+        <td>у Рыбного <b>крупная сортировочная станция</b> — тот же ДНК; барьер ЖД+шоссе → <b>ось и бренд</b>, а не рана</td>
+      </tr>
+      <tr>
+        <td class="city">Кавагоэ «Малый Эдо» <small>Япония, спутник Токио</small></td>
+        <td><span class="match-hi">🎯 30 мин до Токио</span>, ежедневный маятник</td>
+        <td>Сохранил квартал складов <b>кура</b> (200+ зданий), которого лишился сам Токио → стал <b>дневным направлением у порога мегаполиса</b>; жители сами планируют город с 1987</td>
+        <td>буквально «Двор + Ворота»: жить рядом с ядром <b>и перехватывать его поток</b> своим уникальным фрагментом (есенинский поток на Константиново)</td>
+      </tr>
+      <tr>
+        <td class="city">Делфт <small>Нидерланды, Рандстад</small></td>
+        <td><span class="match-hi">🎯 зажат</span> между Роттердамом и Гаагой</td>
+        <td>Осознанное планирование <b>не дало агломерации слиться в «аморфную массу»</b> — каждый город держит выраженное лицо; якорь — <b>ремесло (делфтская керамика)</b> + исторический центр + TU Delft</td>
+        <td>прямой ответ на взаимозаменяемость: <b>полицентрия по замыслу</b> + фирменный продукт-якорь (керамика ↔ близко к скопинской теме района)</td>
+      </tr>
+      <tr>
+        <td class="city">Потсдам <small>Германия, спутник Берлина</small></td>
+        <td>~25 км от Берлина</td>
+        <td>Вырос до <b>180 тыс.</b>, пока Восточная Германия сжималась, и НЕ стал спальником: Сан-Суси (ЮНЕСКО), киностудия Бабельсберг (Creative City of Film), 30+ НИИ, университет — <b>при этом апгрейд ГДР-микрорайонов</b> по качеству жилья</td>
+        <td>«Двор» тоже надо <b>улучшать</b>: инвестировать в качество жилой ткани + наложить сильный якорь идентичности, чтобы рост не разбавлял</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="stack">
+    <b>Что это даёт Рыбному (взаимозаменяемость → индивидуальность):</b>
+    <ol style="margin:10px 0 0; padding-left:20px">
+      <li><b>Присвоить свою инфраструктуру</b> (Свиндон): сортировочная станция — не изнанка, а «железнодорожный характер» города.</li>
+      <li><b>Быть воротами, что перехватывают</b> (Кавагоэ): курируемый уникальный фрагмент → дневное направление на пути к Есенину.</li>
+      <li><b>Планировать против безликости + продукт-якорь</b> (Делфт): полицентрия и фирменная тема, а не «мини-Рязань».</li>
+      <li><b>Улучшать сам «Двор»</b> (Потсдам): качество жилой среды спутника + слой идентичности поверх роста.</li>
+    </ol>
+  </div>
+
+  <h2>Источники</h2>
+  <p class="sources">
+    <a href="https://livingheritage.ru/brand/yaroslavskaya-oblast/myshkin">Мышкин — livingheritage</a> ·
+    <a href="https://lenta.ru/articles/2021/12/17/myshkin/">Мышкин — Lenta.ru</a> ·
+    <a href="https://www.town-practices.ru/practices/urupinsk/">Урюпинск — town-practices</a> ·
+    <a href="https://urban.ranepa.ru/spetsialnaya-literatura/marketing-i-brending-gorodov-i-territoriy/delay-kak-uryupinsk-praktikum-po-razvitiyu-provintsialnogo-goroda-/">«Делай как Урюпинск» — РАНХиГС</a> ·
+    <a href="http://fundsobranie.ru/projects/594a775a4b2be395748b4568">Сатка Стрит-арт — fundsobranie</a> ·
+    <a href="https://magnezit.ru/interaction/laboratory-of-happiness/">Магнезит — Лаборатория счастья</a> ·
+    <a href="https://kapital-rus.ru/uznai/news/totma_malj_gorod_s_bolshim_smslom">Тотьма — kapital-rus</a> ·
+    <a href="https://xn--80ahbbiggbxxyl2q.xn--p1ai/journal/articles/krestetsskaya-strochka/">Крестецкая строчка — креативная индустрия</a> ·
+    <a href="https://bg.ru/bg/city/stories/251-krestetskaya-strochka">Крестецкая строчка — Большой город</a> ·
+    <a href="https://ru.wikipedia.org/wiki/Никола-Ленивец">Никола-Ленивец — Википедия</a> ·
+    <a href="https://ru.wikipedia.org/wiki/Семёнов_(город)">Семёнов / хохлома — Википедия</a> ·
+    <a href="https://www.euronews.com/travel/2024/07/20/half-our-villages-are-dying-how-digital-nomad-hubs-are-reinvigorating-rural-europe">Digital nomads возрождают сёла Европы — Euronews</a> ·
+    <a href="https://archive.urbact.eu/altena">Альтена — URBACT Good Practice</a> ·
+    <a href="https://www.unhcr.org/news/stories/2018/9/5b631bc14/german-mayor-sets-example-welcome-refugees.html">Альтена — UNHCR</a> ·
+    <a href="https://zenbird.media/kamiyamas-creative-depopulation-revitalizes-declining-town/">Камияма «креативная депопуляция» — Zenbird</a> ·
+    <a href="https://www.clair.or.jp/e/2016-4-1Toyama%20City.pdf">Тояма — компактный город (CLAIR)</a> ·
+    <a href="https://theprotocity.com/leipzig-back-growth-everyone/">Лейпциг — «comeback city» (ProtoCity)</a> ·
+    <a href="https://mirros.hse.ru/article/view/10995">Городское сжатие в России — ВШЭ «Мир России»</a> ·
+    <a href="https://heritagecalling.com/2024/02/15/swindon-the-history-of-a-railway-town/">Свиндон — ж/д-город (Historic England)</a> ·
+    <a href="https://www.japan.travel/en/spot/1526/">Кавагоэ «Малый Эдо» — JNTO</a> ·
+    <a href="https://en.wikipedia.org/wiki/Delft">Делфт — Wikipedia</a> ·
+    <a href="https://en.wikipedia.org/wiki/Randstad">Рандстад: полицентрия — Wikipedia</a> ·
+    <a href="https://www.potsdam.de/en/seit-1990-neugestaltung-als-brandenburgische-landeshauptstadt">Потсдам с 1990 — Landeshauptstadt Potsdam</a>
+  </p>
+
+  <footer>
+    <span class="tag">Практика 2026</span> Материал к рассылке командам · подготовлено по выборке кейсов и данным корпуса проекта. Драйверы — гипотезы под проверку; кружево и запрос на «третьи места» подтверждены данными, удалёнка и карьер — ставки.
+  </footer>
+</div>
+</body>
+</html>

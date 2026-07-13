@@ -1,0 +1,109 @@
+{
+  "_note": "ПАТЧ «Сбор данных» v2 — по границе «ПОНЯТИЕ ≠ ИСТОЧНИК» (три адреса). (1) communities[] = ИСТОЧНИКИ/scopes (config коллектора, НЕ entities[]!); каждый несёт seed_entity (концепт-провенанс или null) + track. (2) entities[] НЕ трогаю — ваши каноничны. (3) disambiguation → добавки в city.stop[] / negative_ctx концептов. Мёрдж под апрув Артёма, не автомёрдж. Фаза 2 (граф-таблицы) НЕ трогаем — entities[] и communities[] живут как JSON-config, seed_entity=text.",
+
+  "communities": [
+    {"platform": "vk", "id": "podslushano_suzdal", "city": "Суздаль", "kind": "city", "seed_entity": null, "track": "resident"},
+    {"platform": "vk", "id": "suzdal_33_suzdal", "city": "Суздаль", "kind": "city", "seed_entity": null, "track": "resident"},
+    {"platform": "vk", "id": "gorod_suzdal_33", "city": "Суздаль", "kind": "city", "seed_entity": null, "track": "resident"},
+    {"platform": "vk", "id": "overhear_suzdal", "city": "Суздаль", "kind": "city", "seed_entity": null, "track": "resident"},
+    {"platform": "vk", "id": "cyzdal33", "city": "Суздаль", "kind": "city", "seed_entity": null, "track": "resident"},
+    {"platform": "telegram", "id": "@suzdal_podslushano", "city": "Суздаль", "kind": "city", "seed_entity": null, "track": "resident"},
+    {"platform": "telegram", "id": "@SUZDAL333", "city": "Суздаль", "kind": "city", "seed_entity": null, "track": "resident"},
+    {"platform": "telegram", "id": "@SuzdalOnlain", "city": "Суздаль", "kind": "city", "seed_entity": null, "track": "resident"},
+    {"platform": "telegram", "id": "@suzdal_chat", "city": "Суздаль", "kind": "city", "seed_entity": null, "track": "resident"},
+    {"platform": "telegram", "id": "@chat_suzdalregion", "city": "Суздаль", "kind": "district", "seed_entity": null, "track": "resident"},
+    {"platform": "telegram", "id": "@suzdalnews", "city": "Суздаль", "kind": "city", "seed_entity": null, "track": "resident", "note": "голос в linked-обсуждении"},
+    {"platform": "telegram", "id": "@suzdalafisha", "city": "Суздаль", "kind": "city", "seed_entity": null, "track": "resident"},
+    {"platform": "telegram", "id": "@suzdal_guide", "city": "Суздаль", "kind": "travel", "seed_entity": null, "track": "external", "note": "гид — турист-зеркало"},
+
+    {"platform": "vk", "id": "gorod_rybnoye", "city": "Рыбное", "kind": "city", "seed_entity": null, "track": "resident"},
+    {"platform": "vk", "id": "podslushanorubnoe", "city": "Рыбное", "kind": "city", "seed_entity": null, "track": "resident"},
+    {"platform": "vk", "id": "club225840981", "city": "Рыбное", "kind": "city", "seed_entity": null, "track": "resident"},
+    {"platform": "vk", "id": "club216601386", "city": "Рыбное", "kind": "city", "seed_entity": null, "track": "resident"},
+    {"platform": "telegram", "id": "@ribnovskiiraion", "city": "Рыбное", "kind": "district", "seed_entity": null, "track": "resident", "note": "золото — дал 895"},
+    {"platform": "telegram", "id": "@mypervie62_rbn", "city": "Рыбное", "kind": "district", "seed_entity": null, "track": "resident"},
+    {"platform": "telegram", "id": "@voirybnoe", "city": "Рыбное", "kind": "district", "seed_entity": null, "track": "resident"},
+    {"platform": "telegram", "id": "@rybnoechatt", "city": "Рыбное", "kind": "city", "seed_entity": null, "track": "resident"},
+    {"platform": "telegram", "id": "@RybnoeNet", "city": "Рыбное", "kind": "city", "seed_entity": null, "track": "resident", "note": "голос в linked"},
+    {"platform": "telegram", "id": "@podslyshanoribnoe", "city": "Рыбное", "kind": "city", "seed_entity": null, "track": "resident"},
+
+    {"platform": "vk", "id": "love_mikhailov", "city": "Михайлов", "kind": "city", "seed_entity": null, "track": "resident"},
+    {"platform": "vk", "id": "live_in_mikhailov", "city": "Михайлов", "kind": "city", "seed_entity": null, "track": "resident"},
+    {"platform": "vk", "id": "podslushano_v_mikhaylove", "city": "Михайлов", "kind": "city", "seed_entity": null, "track": "resident"},
+    {"platform": "vk", "id": "club227807773", "city": "Михайлов", "kind": "city", "seed_entity": null, "track": "resident"},
+    {"platform": "vk", "id": "club196121561", "city": "Михайлов", "kind": "craft", "seed_entity": "михайловское кружево", "track": "resident", "note": "производство/практики=resident; external-образ ловится anchor-mining в travel"},
+    {"platform": "vk", "id": "creative_workshop62", "city": "Михайлов", "kind": "craft", "seed_entity": "михайловское кружево", "track": "resident", "note": "дал 683"},
+    {"platform": "vk", "id": "colorlace", "city": "Михайлов", "kind": "craft", "seed_entity": "михайловское кружево", "track": "resident", "note": "дал 388"},
+    {"platform": "vk", "id": "mihailovskoe_kruzhevo", "city": "Михайлов", "kind": "craft", "seed_entity": "михайловское кружево", "track": "resident"},
+    {"platform": "vk", "id": "club53379980", "city": "Михайлов", "kind": "craft", "seed_entity": "михайловское кружево", "track": "resident"},
+    {"platform": "vk", "id": "club34647303", "city": "Михайлов", "kind": "craft", "seed_entity": "михайловское кружево", "track": "resident"},
+    {"platform": "vk", "id": "makpereplet", "city": "Михайлов", "kind": "craft", "seed_entity": "михайловское кружево", "track": "resident"},
+    {"platform": "telegram", "id": "@Typical_Mikhailov", "city": "Михайлов", "kind": "city", "seed_entity": null, "track": "resident", "note": "⚠️ мёртв c 11.2023; TG у Михайлова почти пуст"},
+    {"platform": "telegram", "id": "@trugenica", "city": "Михайлов", "kind": "craft", "seed_entity": "михайловское кружево", "track": "resident", "note": "канал + linked-обсуждение"},
+
+    {"platform": "vk", "id": "gorod_skopin", "city": "Скопин", "kind": "city", "seed_entity": null, "track": "resident"},
+    {"platform": "vk", "id": "podslushano_v_skopine", "city": "Скопин", "kind": "city", "seed_entity": null, "track": "resident"},
+    {"platform": "vk", "id": "club219106120", "city": "Скопин", "kind": "city", "seed_entity": null, "track": "resident"},
+    {"platform": "vk", "id": "podslyshanovskopine", "city": "Скопин", "kind": "city", "seed_entity": null, "track": "resident"},
+    {"platform": "vk", "id": "skopin_group_62", "city": "Скопин", "kind": "city", "seed_entity": null, "track": "resident"},
+    {"platform": "vk", "id": "skopin.artel", "city": "Скопин", "kind": "craft", "seed_entity": "скопинская керамика", "track": "resident"},
+    {"platform": "vk", "id": "club212201795", "city": "Скопин", "kind": "craft", "seed_entity": "скопинская керамика", "track": "resident", "note": "ЗАО фабрика"},
+    {"platform": "vk", "id": "clubckeramik", "city": "Скопин", "kind": "craft", "seed_entity": "скопинская керамика", "track": "resident"},
+    {"platform": "vk", "id": "club37268711", "city": "Скопин", "kind": "craft", "seed_entity": "скопинская керамика", "track": "resident"},
+    {"platform": "vk", "id": "club226225004", "city": "Скопин", "kind": "craft", "seed_entity": "скопинская керамика", "track": "resident"},
+    {"platform": "vk", "id": "skopin_rado", "city": "Скопин", "kind": "craft", "seed_entity": "скопинская керамика", "track": "resident", "note": "скопинская игрушка"},
+    {"platform": "vk", "id": "center_remesel", "city": "Скопин", "kind": "craft", "seed_entity": "скопинская керамика", "track": "resident", "note": "Центр НХП"},
+    {"platform": "vk", "id": "club45702846", "city": "Скопин", "kind": "craft", "seed_entity": "скопинская керамика", "track": "resident"},
+    {"platform": "telegram", "id": "@Skopin_chat", "city": "Скопин", "kind": "city", "seed_entity": null, "track": "resident"},
+    {"platform": "telegram", "id": "@skopin_narod", "city": "Скопин", "kind": "city", "seed_entity": null, "track": "resident"},
+    {"platform": "telegram", "id": "@skopin_chp", "city": "Скопин", "kind": "city", "seed_entity": null, "track": "resident"},
+    {"platform": "telegram", "id": "@gorod_skopin_telegram", "city": "Скопин", "kind": "city", "seed_entity": null, "track": "resident"},
+    {"platform": "telegram", "id": "@skopinskijokrug", "city": "Скопин", "kind": "district", "seed_entity": null, "track": "resident"},
+    {"platform": "telegram", "id": "@ToporSkopin", "city": "Скопин", "kind": "parent", "seed_entity": null, "track": "resident"},
+    {"platform": "telegram", "id": "@art_skopin", "city": "Скопин", "kind": "craft", "seed_entity": "скопинская керамика", "track": "resident"},
+    {"platform": "telegram", "id": "@skopinkeramika", "city": "Скопин", "kind": "craft", "seed_entity": "скопинская керамика", "track": "resident"},
+
+    {"platform": "vk", "id": "club227808109", "city": "Пронск", "kind": "city", "seed_entity": null, "track": "resident"},
+    {"platform": "vk", "id": "club225840948", "city": "Пронск", "kind": "city", "seed_entity": null, "track": "resident"},
+    {"platform": "vk", "id": "overheard_pronsk", "city": "Пронск", "kind": "city", "seed_entity": null, "track": "resident"},
+    {"platform": "vk", "id": "gorodskoiposelokpronsk", "city": "Пронск", "kind": "city", "seed_entity": null, "track": "resident"},
+    {"platform": "vk", "id": "v_pronske", "city": "Пронск", "kind": "city", "seed_entity": null, "track": "resident"},
+    {"platform": "vk", "id": "novostipronsk", "city": "Пронск", "kind": "city", "seed_entity": null, "track": "resident"},
+    {"platform": "vk", "id": "pronskiiraion", "city": "Пронск", "kind": "district", "seed_entity": null, "track": "resident", "note": "Администрация округа"}
+  ],
+
+  "shared_scopes": {
+    "_note": "Кросс-рязанские scopes для mention-mining по anchor (harvest через entities.anchor, НЕ полный backfill). seed_entity задаётся anchor'ом при harvest, не фиксируется на scope.",
+    "parent_ryazan": [
+      {"platform": "telegram", "id": "@topor_rzn", "kind": "parent", "track": "resident", "note": "+ linked-чат"},
+      {"platform": "telegram", "id": "@Ryazan_podslushal", "kind": "parent", "track": "resident"},
+      {"platform": "telegram", "id": "@topor_62", "kind": "parent", "track": "resident", "note": "+ linked"},
+      {"platform": "telegram", "id": "@ryazannewsru", "kind": "parent", "track": "resident", "note": "+ linked (РН чат)"},
+      {"platform": "vk", "id": "newsfeed.search", "kind": "parent", "track": "external", "note": "VK глобальный поиск по стенам — ручка к чужим тревел-пабликам по anchor"}
+    ],
+    "travel": [
+      {"platform": "telegram", "id": "@traveltravelRussia", "kind": "travel", "track": "external"},
+      {"platform": "telegram", "id": "@russia_traveling", "kind": "travel", "track": "external"},
+      {"platform": "telegram", "id": "@wild_russians", "kind": "travel", "track": "external"},
+      {"platform": "telegram", "id": "@mechtatelitrip", "kind": "travel", "track": "external"},
+      {"platform": "telegram", "id": "@gidmaps", "kind": "travel", "track": "external"}
+    ]
+  },
+
+  "disambiguation": {
+    "_note": "Адрес 3: добавки в city.stop[] и в negative_ctx концептов (word-boundary). Дизамбигуация НА ВХОДЕ.",
+    "Михайлов": {
+      "city_stop": ["михайловка", "михайловск", "митрополит", "хоккей", "топ-100", "борис михайлов", "сергей михайлов"]
+    },
+    "Рыбное": {
+      "city_stop": ["рыбная слобода", "рыбное дело", "рыбное море", "рыбы"]
+    },
+    "Скопин": {
+      "city_stop": ["скопина", "скопину"],
+      "referent_only": ["мохов"]
+    },
+    "Пронск": {
+      "city_stop": ["пронин", "пронина", "пронино"]
+    }
+  }
+}

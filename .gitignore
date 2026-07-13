@@ -1,0 +1,29 @@
+# Практика 2026 — ПУБЛИЧНЫЙ репозиторий: только код (scripts/ + Данные/).
+# Всё остальное (вика Obsidian, MEDIA, .obsidian, .claude) — НЕ трекаем: живёт в Dropbox.
+
+# --- allowlist: по умолчанию игнор всего в корне, кроме кода ---
+/*
+!/.gitignore
+!/README.md
+!/scripts/
+!/Данные/
+
+# --- секреты и мусор ВНУТРИ разрешённых папок (defense-in-depth к scripts/.gitignore) ---
+**/.env
+**/.env.*
+!**/.env.example
+**/secrets.env
+**/*.session
+**/*.session-journal
+**/.tg_session*
+**/__pycache__/
+*.pyc
+
+# --- генерируемые/крупные снимки данных ---
+**/cube_data.json
+**/cube_reviews.json
+**/cube_residents.json
+
+# --- ОС/редакторы ---
+.DS_Store
+Thumbs.db

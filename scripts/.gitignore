@@ -1,0 +1,8 @@
+.env
+.env.*
+!.env.example
+secrets.env
+*.session
+*.session-journal
+.tg_session*
+__pycache__/

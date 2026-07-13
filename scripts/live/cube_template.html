@@ -1,0 +1,471 @@
+<meta charset="utf-8">
+<title>Куб среды — OLAP-браузер</title>
+<style>
+  :root{
+    --bg:#f4f6f7; --surface:#ffffff; --surface-2:#eef1f2; --line:#d9dfe1;
+    --ink:#182028; --muted:#5c6b74; --faint:#8a97a0;
+    --accent:#0e7c86; --accent-strong:#0a5c64; --on-accent:#f2fbfc;
+    --cell-base:#f4f8f8; --good:#2e8b57; --bad:#c0392b; --on-neg:#fdf0ee;
+    --shadow:0 1px 2px rgba(20,35,45,.06),0 6px 20px rgba(20,35,45,.06);
+    --mono:"SFMono-Regular",Menlo,Consolas,"Liberation Mono",monospace;
+    --sans:"Inter","Segoe UI",Roboto,-apple-system,system-ui,"Helvetica Neue",Arial,sans-serif;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#12171b; --surface:#1a2127; --surface-2:#212a31; --line:#2d3941;
+      --ink:#e6edf1; --muted:#9fb0ba; --faint:#6c7c86;
+      --accent:#3bb7c4; --accent-strong:#6fd6e0; --on-accent:#08252a;
+      --cell-base:#1c252b; --good:#4cc487; --bad:#e2685c;
+    }
+  }
+  :root[data-theme="light"]{
+    --bg:#f4f6f7; --surface:#ffffff; --surface-2:#eef1f2; --line:#d9dfe1;
+    --ink:#182028; --muted:#5c6b74; --faint:#8a97a0;
+    --accent:#0e7c86; --accent-strong:#0a5c64; --on-accent:#f2fbfc; --cell-base:#f4f8f8;
+    --good:#2e8b57; --bad:#c0392b;
+  }
+  :root[data-theme="dark"]{
+    --bg:#12171b; --surface:#1a2127; --surface-2:#212a31; --line:#2d3941;
+    --ink:#e6edf1; --muted:#9fb0ba; --faint:#6c7c86;
+    --accent:#3bb7c4; --accent-strong:#6fd6e0; --on-accent:#08252a;
+    --cell-base:#1c252b; --good:#4cc487; --bad:#e2685c;
+  }
+  *{box-sizing:border-box}
+  body{margin:0}
+  .app{font-family:var(--sans);background:var(--bg);color:var(--ink);
+    min-height:100vh;padding:clamp(14px,3vw,30px);line-height:1.5;
+    -webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+  header.top{max-width:1200px;margin:0 auto 14px}
+  .kicker{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);
+    font-weight:650;margin:0 0 6px}
+  h1{font-size:clamp(20px,3.2vw,30px);margin:0;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
+  .sub{color:var(--muted);margin:6px 0 0;max-width:74ch;font-size:14px}
+
+  .tabs{max-width:1200px;margin:14px auto 0;display:flex;gap:8px;flex-wrap:wrap}
+  .tab{font-family:inherit;font-size:13.5px;font-weight:600;padding:9px 16px;border-radius:10px;
+    border:1px solid var(--line);background:var(--surface);color:var(--muted);cursor:pointer;box-shadow:var(--shadow)}
+  .tab.on{background:color-mix(in oklab,var(--accent) 14%,var(--surface));color:var(--ink);border-color:var(--accent)}
+
+  .summary{max-width:1200px;margin:14px auto 0;display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+  .kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;
+    padding:12px 14px;box-shadow:var(--shadow)}
+  .kpi .v{font-size:22px;font-weight:700;letter-spacing:-.02em}
+  .kpi .l{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-top:2px}
+
+  .layout{max-width:1200px;margin:14px auto 0;display:grid;
+    grid-template-columns:250px 1fr;gap:16px;align-items:start}
+  @media(max-width:820px){.layout{grid-template-columns:1fr}}
+
+  .rail{background:var(--surface);border:1px solid var(--line);border-radius:14px;
+    padding:14px;box-shadow:var(--shadow);position:sticky;top:14px}
+  .rail h2{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--faint);
+    margin:16px 0 8px;font-weight:650}
+  .rail h2:first-child{margin-top:0}
+  .field{display:flex;flex-direction:column;gap:5px;margin-bottom:10px}
+  .field>label{font-size:12px;color:var(--muted);font-weight:600}
+  select{font-family:inherit;font-size:13px;padding:8px 10px;border-radius:9px;
+    border:1px solid var(--line);background:var(--surface-2);color:var(--ink);width:100%;
+    -webkit-appearance:none;appearance:none;cursor:pointer}
+  select:focus-visible,button:focus-visible,.chk:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chk{display:inline-flex;align-items:center;gap:5px;font-size:12px;
+    background:var(--surface-2);border:1px solid var(--line);border-radius:20px;
+    padding:4px 10px;cursor:pointer;user-select:none;color:var(--muted)}
+  .chk input{accent-color:var(--accent);margin:0;width:13px;height:13px}
+  .chk.on{color:var(--ink);border-color:var(--accent);background:color-mix(in oklab,var(--accent) 12%,var(--surface))}
+  .toggle{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink);
+    cursor:pointer;margin:7px 0;user-select:none}
+  .toggle input{accent-color:var(--accent);width:15px;height:15px}
+  .reset{margin-top:14px;width:100%;font-family:inherit;font-size:12.5px;font-weight:600;
+    padding:9px;border-radius:9px;border:1px solid var(--line);background:transparent;
+    color:var(--muted);cursor:pointer}
+  .reset:hover{color:var(--ink);border-color:var(--accent)}
+
+  main{min-width:0}
+  .tablewrap{background:var(--surface);border:1px solid var(--line);border-radius:14px;
+    box-shadow:var(--shadow);overflow-x:auto}
+  table{border-collapse:collapse;width:100%;font-size:13px}
+  th,td{padding:9px 12px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+  thead th{position:sticky;top:0;background:var(--surface-2);color:var(--muted);
+    font-weight:650;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;z-index:1}
+  thead th:first-child,tbody th{text-align:left;font-weight:600;color:var(--ink)}
+  tbody th{background:var(--surface);position:sticky;left:0;z-index:1;max-width:230px;
+    overflow:hidden;text-overflow:ellipsis}
+  td.cell{cursor:pointer;color:var(--ink);font-weight:550;transition:filter .12s}
+  td.cell:hover{filter:brightness(1.06);box-shadow:inset 0 0 0 2px var(--accent)}
+  td.empty{color:var(--faint);cursor:default}
+  .tot th,.tot td,td.totcol,th.totcol{background:var(--surface-2)!important;font-weight:700;color:var(--ink)}
+  caption{caption-side:top;text-align:left;padding:12px 12px 0;color:var(--faint);font-size:12px}
+
+  .drill{margin-top:14px;background:var(--surface);border:1px solid var(--line);
+    border-radius:14px;box-shadow:var(--shadow);overflow:hidden;display:none}
+  .drill.show{display:block}
+  .drill .dh{padding:11px 14px;background:var(--surface-2);border-bottom:1px solid var(--line);
+    font-size:12.5px;color:var(--muted);display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .drill .dh b{color:var(--ink)}
+  .drill .dclose{cursor:pointer;color:var(--faint);border:none;background:none;font-size:18px;line-height:1;padding:0 4px}
+  .drill table{font-size:12.5px}
+  .drill td.nm{text-align:left;white-space:normal;color:var(--ink)}
+  .rate{font-family:var(--mono);font-size:12px}
+  .zntag{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--faint)}
+  .muted{color:var(--muted)}
+  .orow.has{cursor:pointer}
+  .orow.has:hover td{background:color-mix(in oklab,var(--accent) 8%,var(--surface))}
+  .rdet>td{padding:0}
+  .revs{max-height:340px;overflow-y:auto;padding:8px 14px 12px;display:flex;flex-direction:column;gap:9px;background:var(--surface-2)}
+  .rev{display:grid;grid-template-columns:44px 52px 1fr;gap:9px;font-size:12px;align-items:baseline}
+  .rstar{color:var(--accent);font-family:var(--mono);white-space:nowrap;font-weight:600}
+  .rstar.neg{color:var(--bad)} .rstar.pos{color:var(--good)}
+  .rym{color:var(--faint);font-family:var(--mono);white-space:nowrap;font-size:11px}
+  .rtx{color:var(--ink);white-space:normal;line-height:1.46;text-align:left}
+  .rtx .tg{color:var(--faint);font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;margin-right:5px}
+  .caret{color:var(--accent);display:inline-block;width:14px}
+  .rescols{display:grid;grid-template-columns:1fr 1fr;gap:0}
+  @media(max-width:700px){.rescols{grid-template-columns:1fr}}
+  .rescol{padding:10px 14px 14px;max-height:380px;overflow-y:auto}
+  .rescol.neg{border-right:1px solid var(--line)}
+  @media(max-width:700px){.rescol.neg{border-right:none;border-bottom:1px solid var(--line)}}
+  .rescol h4{margin:2px 0 10px;font-size:12px;font-weight:700;letter-spacing:.02em}
+  .rescol.neg h4{color:var(--bad)} .rescol.pos h4{color:var(--good)}
+  .rescol .rev{grid-template-columns:44px 1fr;margin-bottom:9px}
+  footer{max-width:1200px;margin:16px auto 0;color:var(--faint);font-size:11.5px;line-height:1.6}
+  @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="app">
+  <header class="top">
+    <p class="kicker">Практика 2026 · Куб среды</p>
+    <h1>OLAP-браузер: среда и голос жителя в любом разрезе</h1>
+    <p class="sub">Два куба. <b>Среда · места</b> — 61 объект (рейтинги/отзывы карт). <b>Голос жителя · темы</b> — о чём говорят жители в соцсетях (объём = чем интересуются) и с какой тональностью (тональность и % негатива = чем недовольны). Выберите измерения, меру и фильтры; клик по ячейке раскрывает детали — тексты отзывов или реальные реплики жителей.</p>
+  </header>
+
+  <div class="tabs" id="tabs">
+    <button class="tab on" data-ds="places">🏙 Среда · места</button>
+    <button class="tab" data-ds="residents">🗣 Голос жителя · темы</button>
+  </div>
+
+  <div class="summary" id="summary"></div>
+
+  <div class="layout">
+    <aside class="rail">
+      <h2>Разрез</h2>
+      <div class="field"><label for="rowDim">Строки</label><select id="rowDim"></select></div>
+      <div class="field"><label for="colDim">Столбцы</label><select id="colDim"></select></div>
+      <div class="field"><label for="measure">Мера</label><select id="measure"></select></div>
+      <h2>Фильтры</h2>
+      <div id="filters"></div>
+      <div id="toggles"></div>
+      <button class="reset" id="reset">Сбросить всё</button>
+    </aside>
+    <main>
+      <div class="tablewrap"><table id="pivot"></table></div>
+      <div class="drill" id="drill"></div>
+    </main>
+  </div>
+
+  <footer id="foot"></footer>
+</div>
+
+<script>
+/*__INJECT__*/
+// Предпочтительный порядок известных значений; НЕизвестные (новые города/темы) добавляются сами.
+const CITY_PREF=["Суздаль","Рыбное","Михайлов","Скопин","Пронск"];
+const CAT_PREF=["Общепит","Гостиницы","Досуг","Достопримечательности"];
+const THEME_PREF=["безопасность","ЖКХ_инфраструктура","транспорт","власть_услуги","среда_благоустройство","досуг_культура","общепит","работа_экономика","найм_вакансии","туризм","кружево","керамика","скопинский_маньяк"];
+const AUD_PREF=["житель","турист","—"];
+let CITIES=[],CATS=[],RCITIES=[],THEMES=[],AUDS=[];
+function pref(vals,order){const s=new Set(vals);s.delete(null);s.delete(undefined);
+  const head=order.filter(v=>s.has(v));const tail=[...s].filter(v=>!order.includes(v)).sort();return head.concat(tail);}
+function refreshDomains(){
+  CITIES=pref(DATA.map(x=>x.city),CITY_PREF); CATS=pref(DATA.map(x=>x.cat),CAT_PREF);
+  RCITIES=pref(RES_ROWS.map(x=>x.city),CITY_PREF); THEMES=pref(RES_ROWS.map(x=>x.tag),THEME_PREF); AUDS=pref(RES_ROWS.map(x=>x.aud),AUD_PREF);
+  const P=DATASETS.places,R=DATASETS.residents;
+  P.order.city=CITIES; P.order.cat=CATS; P.filters[0].vals=CITIES; P.filters[1].vals=CATS;
+  R.order.city=RCITIES; R.order.tag=THEMES; R.order.aud=AUDS;
+  R.filters[0].vals=RCITIES; R.filters[1].vals=THEMES; R.filters[2].vals=AUDS;
+}
+const ZONES=["город","трасса","район"];
+
+let REVIEWS=REVIEWS_EMBED, RES_ROWS=(RES_EMBED.agg||[]), RES_EX=(RES_EMBED.ex||{});
+const norm=s=>(s||"").toLowerCase().replace(/[^0-9a-zа-яё]+/g,"");
+const esc=s=>(s||"").replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const ru=v=>Math.round(v).toLocaleString("ru-RU");
+function disp(dim,val){
+  if(val==="")return"";
+  if(dim==="tag"){const s=val.replace(/_/g," / ");return s.charAt(0).toUpperCase()+s.slice(1);}
+  if(dim==="aud")return val==="—"?"не указан":val;
+  return val;
+}
+
+const MPLACES={
+  sumN:{label:"Σ отзывов",color:"seq",fmt:v=>v==null?"—":ru(v),agg:a=>a.reduce((s,x)=>s+x.n,0)},
+  count:{label:"Кол-во объектов",color:"seq",fmt:v=>v==null?"—":v,agg:a=>a.length},
+  wRating:{label:"Средневзвеш. рейтинг",color:"seq",fmt:v=>v==null?"—":v.toFixed(2),agg:a=>{let sn=0,sw=0;a.forEach(x=>{if(x.rating!=null&&x.n>0){sw+=x.rating*x.n;sn+=x.n}});return sn?sw/sn:null}},
+  avgRating:{label:"Средний рейтинг",color:"seq",fmt:v=>v==null?"—":v.toFixed(2),agg:a=>{const r=a.filter(x=>x.rating!=null);return r.length?r.reduce((s,x)=>s+x.rating,0)/r.length:null}},
+  perObj:{label:"Отзывов на объект",color:"seq",fmt:v=>v==null?"—":(Math.round(v*10)/10).toLocaleString("ru-RU"),agg:a=>a.length?a.reduce((s,x)=>s+x.n,0)/a.length:null}
+};
+const MRES={
+  n:{label:"Объём реплик",color:"seq",fmt:v=>v==null?"—":ru(v),agg:a=>a.reduce((s,x)=>s+x.n,0)},
+  share:{label:"Доля, %",color:"seq",fmt:v=>v==null?"—":v.toFixed(1)+"%",agg:(a,ctx)=>{const g=ctx.all.reduce((s,x)=>s+x.n,0),c=a.reduce((s,x)=>s+x.n,0);return g?100*c/g:0}},
+  sent:{label:"Тональность",color:"div",fmt:v=>v==null?"—":(v>=0?"+":"−")+Math.abs(v).toFixed(2),agg:a=>{let ss=0,sn=0;a.forEach(x=>{ss+=(x.ssum||0);sn+=x.sn});return sn?ss/sn:null}},
+  negpct:{label:"% негатива",color:"bad",fmt:v=>v==null?"—":Math.round(v)+"%",agg:a=>{let ng=0,sn=0;a.forEach(x=>{ng+=x.neg;sn+=x.sn});return sn?100*ng/sn:null}}
+};
+
+const DATASETS={
+  places:{
+    data:()=>DATA,
+    dims:[{k:"city",l:"Город"},{k:"cat",l:"Категория"},{k:"zone",l:"Зона"}],
+    order:{city:CITIES,cat:CATS,zone:ZONES},
+    filters:[{k:"city",l:"Город",vals:CITIES},{k:"cat",l:"Категория",vals:CATS},{k:"zone",l:"Зона",vals:ZONES}],
+    toggles:[{k:"onlyCity",l:"Только «город» (без трассы и района)"},{k:"hideNoise",l:"Скрыть шум (<3 отзывов)"}],
+    measures:MPLACES, defaults:{rowDim:"city",colDim:"cat",measure:"sumN"},
+    defFilt:{}, // all on
+  },
+  residents:{
+    data:()=>RES_ROWS,
+    dims:[{k:"city",l:"Город"},{k:"tag",l:"Тема"},{k:"aud",l:"Аудитория"}],
+    order:{city:RCITIES,tag:THEMES,aud:AUDS},
+    filters:[{k:"city",l:"Город",vals:RCITIES},{k:"tag",l:"Тема",vals:THEMES},{k:"aud",l:"Аудитория",vals:AUDS}],
+    toggles:[],
+    measures:MRES, defaults:{rowDim:"tag",colDim:"city",measure:"n"},
+    defFilt:{aud:["житель"]}, // «для жителей» по умолчанию
+  }
+};
+
+const state={ds:"places",rowDim:"city",colDim:"cat",measure:"sumN",filt:{},tog:{},drill:null,exp:new Set()};
+
+function curDS(){return DATASETS[state.ds];}
+function orderVals(ds,dim,set){const base=ds.order[dim]||[];const r=base.filter(v=>set.has(v));
+  [...set].forEach(v=>{if(!r.includes(v))r.push(v)});return r;}
+
+function filtered(){
+  const ds=curDS();
+  return ds.data().filter(x=>{
+    for(const f of ds.filters){if(!state.filt[f.k].has(x[f.k]))return false;}
+    if(state.tog.onlyCity&&x.zone!=="город")return false;
+    if(state.tog.hideNoise&&x.n<3)return false;
+    return true;
+  });
+}
+
+function heatColor(v,mode,mn,mx,span){
+  if(v==null||!isFinite(v))return"";
+  if(mode==="div"){const t=Math.max(-1,Math.min(1,v));const pct=Math.round(6+Math.abs(t)*78);
+    const col=t>=0?"var(--good)":"var(--bad)";const light=Math.abs(t)>0.5;
+    return `background:color-mix(in oklab,${col} ${pct}%,var(--cell-base));color:${light?"var(--on-accent)":"var(--ink)"}`;}
+  const t=(v-mn)/span, pct=Math.round(4+t*80), light=t>0.55;
+  const col=mode==="bad"?"var(--bad)":"var(--accent)";
+  return `background:color-mix(in oklab,${col} ${pct}%,var(--cell-base));color:${light?"var(--on-accent)":"var(--ink)"}`;
+}
+
+function renderSummary(data){
+  const el=document.getElementById("summary");
+  if(state.ds==="places"){
+    const sN=data.reduce((s,x)=>s+x.n,0),obj=data.length,wr=MPLACES.wRating.agg(data);
+    el.innerHTML=`
+      <div class="kpi"><div class="v">${obj}</div><div class="l">объектов в выборке</div></div>
+      <div class="kpi"><div class="v">${ru(sN)}</div><div class="l">всего отзывов</div></div>
+      <div class="kpi"><div class="v">${wr==null?"—":wr.toFixed(2)}</div><div class="l">средневзвеш. рейтинг</div></div>
+      <div class="kpi"><div class="v">${obj?ru(sN/obj):"—"}</div><div class="l">отзывов на объект</div></div>`;
+  }else{
+    const sN=data.reduce((s,x)=>s+x.n,0),themes=new Set(data.map(x=>x.tag)).size;
+    const st=MRES.sent.agg(data),ng=MRES.negpct.agg(data);
+    el.innerHTML=`
+      <div class="kpi"><div class="v">${ru(sN)}</div><div class="l">реплик в выборке</div></div>
+      <div class="kpi"><div class="v">${themes}</div><div class="l">тем</div></div>
+      <div class="kpi"><div class="v">${st==null?"—":(st>=0?"+":"−")+Math.abs(st).toFixed(2)}</div><div class="l">ср. тональность</div></div>
+      <div class="kpi"><div class="v">${ng==null?"—":Math.round(ng)+"%"}</div><div class="l">доля негатива</div></div>`;
+  }
+}
+
+function render(){
+  const ds=curDS(), data=filtered();
+  renderSummary(data);
+  const rd=state.rowDim, cd=state.colDim, M=ds.measures[state.measure], ctx={all:data};
+  if(state.ds==="residents"&&RES_ROWS.length===0){
+    document.getElementById("pivot").innerHTML=`<caption>Загрузка данных жителей… (нужен доступ к cube_residents.json)</caption>`;
+    return;
+  }
+  const rowVals=orderVals(ds,rd,new Set(data.map(x=>x[rd])));
+  const colVals=cd?orderVals(ds,cd,new Set(data.map(x=>x[cd]))):[""];
+  const get=(rv,cv)=>data.filter(x=>x[rd]===rv&&(!cd||x[cd]===cv));
+  let vals=[];rowVals.forEach(rv=>colVals.forEach(cv=>{const v=M.agg(get(rv,cv),ctx);if(v!=null&&isFinite(v))vals.push(v)}));
+  const mn=Math.min(...vals),mx=Math.max(...vals),span=(mx-mn)||1;
+  const heat=v=>heatColor(v,M.color,mn,mx,span);
+
+  const t=document.getElementById("pivot");
+  let h=`<caption>Мера: <b>${M.label}</b> · строки: ${dimL(ds,rd)}${cd?` · столбцы: ${dimL(ds,cd)}`:""} · клик по ячейке — детали</caption>`;
+  h+="<thead><tr><th>"+dimL(ds,rd)+"</th>";
+  colVals.forEach(cv=>h+=`<th>${cd?disp(cd,cv):M.label}</th>`);
+  if(cd)h+='<th class="totcol">Итого</th>';
+  h+="</tr></thead><tbody>";
+  rowVals.forEach(rv=>{
+    h+=`<tr><th title="${esc(disp(rd,rv))}">${esc(disp(rd,rv))}</th>`;
+    colVals.forEach(cv=>{
+      const sub=get(rv,cv),v=M.agg(sub,ctx);
+      if(sub.length===0)h+=`<td class="empty">—</td>`;
+      else h+=`<td class="cell" style="${heat(v)}" data-r="${esc(rv)}" data-c="${esc(cv)}">${M.fmt(v)}</td>`;
+    });
+    if(cd){const rowAll=data.filter(x=>x[rd]===rv);
+      h+=`<td class="totcol cell" data-r="${esc(rv)}" data-c="__all">${M.fmt(M.agg(rowAll,ctx))}</td>`;}
+    h+="</tr>";
+  });
+  h+=`<tr class="tot"><th>Итого</th>`;
+  colVals.forEach(cv=>{const sub=cd?data.filter(x=>x[cd]===cv):data;
+    h+=`<td class="cell" data-r="__all" data-c="${esc(cv)}">${M.fmt(M.agg(sub,ctx))}</td>`;});
+  if(cd)h+=`<td class="totcol cell" data-r="__all" data-c="__all">${M.fmt(M.agg(data,ctx))}</td>`;
+  h+="</tr></tbody>";
+  t.innerHTML=h;
+  t.querySelectorAll("td.cell").forEach(td=>td.addEventListener("click",()=>{
+    state.drill={r:td.dataset.r,c:td.dataset.c};state.exp.clear();renderDrill();}));
+  renderDrill();
+}
+const dimL=(ds,k)=>ds.dims.find(d=>d.k===k).l;
+
+function renderDrill(){
+  const box=document.getElementById("drill");
+  if(!state.drill){box.className="drill";box.innerHTML="";return;}
+  const ds=curDS(), data=filtered();
+  const {r,c}=state.drill, rd=state.rowDim, cd=state.colDim;
+  const sub=data.filter(x=>(r==="__all"||x[rd]===r)&&(!cd||c==="__all"||x[cd]===c));
+  const parts=[r==="__all"?"все · "+dimL(ds,rd).toLowerCase():disp(rd,r),(cd&&c!=="__all")?disp(cd,c):null].filter(Boolean);
+  box.innerHTML = state.ds==="places" ? drillPlaces(sub,parts) : drillResidents(sub,parts);
+  box.className="drill show";
+  box.querySelector(".dclose").addEventListener("click",()=>{state.drill=null;state.exp.clear();renderDrill();});
+  if(state.ds==="places")box.querySelectorAll("tr.orow.has").forEach(tr=>tr.addEventListener("click",()=>{
+    const k=tr.dataset.key;state.exp.has(k)?state.exp.delete(k):state.exp.add(k);renderDrill();}));
+}
+
+function drillPlaces(sub,parts){
+  sub=sub.slice().sort((a,b)=>b.n-a.n);
+  const hasR=Object.keys(REVIEWS).length>0;
+  let h=`<div class="dh"><span>Состав: <b>${esc(parts.join(" · "))||"выборка"}</b> · ${sub.length} объектов${hasR?' · <span class="muted">клик по объекту — отзывы (Яндекс)</span>':''}</span><button class="dclose" title="Закрыть">×</button></div><table><tbody>`;
+  sub.forEach(x=>{
+    const key=x.city+"|"+norm(x.name),revs=REVIEWS[key]||[],open=state.exp.has(key);
+    const car=revs.length?`<span class="caret">${open?"▾":"▸"}</span>`:'<span class="caret muted">·</span>';
+    h+=`<tr class="orow${revs.length?" has":""}" data-key="${esc(key)}"><td class="nm">${car}${esc(x.name)}${revs.length?` <span class="muted">(${revs.length})</span>`:""}</td><td class="rate">${x.rating==null?"—":"★"+x.rating.toFixed(1)}</td><td>${ru(x.n)}</td><td class="zntag">${x.zone}</td></tr>`;
+    if(open&&revs.length){
+      h+=`<tr class="rdet"><td colspan="4"><div class="revs">`;
+      revs.slice(0,30).forEach(rv=>{h+=`<div class="rev"><span class="rstar">${rv.r?"★"+rv.r:"—"}</span><span class="rym">${rv.ym||""}</span><span class="rtx">${esc(rv.t)}</span></div>`;});
+      if(revs.length>30)h+=`<div class="muted rmore">…и ещё ${revs.length-30}</div>`;
+      h+=`</div></td></tr>`;
+    }
+  });
+  if(!sub.length)h+=`<tr><td class="nm muted">нет объектов под фильтром</td></tr>`;
+  return h+"</tbody></table>";
+}
+
+function drillResidents(sub,parts){
+  const keys=[...new Set(sub.map(x=>x.city+"|"+x.tag))];
+  let neg=[],pos=[];
+  keys.forEach(k=>{const e=RES_EX[k];if(!e)return;
+    const[city,tag]=k.split("|");
+    (e.neg||[]).forEach(r=>neg.push({...r,city,tag}));
+    (e.pos||[]).forEach(r=>pos.push({...r,city,tag}));});
+  neg.sort((a,b)=>(a.s??0)-(b.s??0)); pos.sort((a,b)=>(b.s??0)-(a.s??0));
+  const multi=keys.length>1;
+  const item=r=>{const s=r.s==null?"—":(r.s>=0?"+":"−")+Math.abs(r.s).toFixed(2);
+    const cls=r.s<0?"neg":"pos";
+    const tg=multi?`<span class="tg">${r.city.slice(0,3)}·${disp("tag",r.tag)}</span>`:"";
+    return `<div class="rev"><span class="rstar ${cls}">${s}</span><span class="rtx">${tg}${esc(r.t)}</span></div>`;};
+  const loaded=Object.keys(RES_EX).length>0;
+  let h=`<div class="dh"><span>Реплики жителей: <b>${esc(parts.join(" · "))||"выборка"}</b>${multi?` · ${keys.length} тем/городов`:""}</span><button class="dclose" title="Закрыть">×</button></div>`;
+  if(!loaded){return h+`<div style="padding:14px" class="muted">Тексты реплик подгружаются (cube_residents.json)…</div>`;}
+  h+=`<div class="rescols">
+    <div class="rescol neg"><h4>👎 Чем недовольны</h4>${neg.slice(0,10).map(item).join("")||'<span class="muted">нет примеров</span>'}</div>
+    <div class="rescol pos"><h4>👍 Что хвалят / интересно</h4>${pos.slice(0,10).map(item).join("")||'<span class="muted">нет примеров</span>'}</div>
+  </div>`;
+  return h;
+}
+
+// ---- controls ----
+function chipGroup(host,f){
+  const wrap=document.createElement("div");wrap.className="field";
+  wrap.innerHTML=`<label>${f.l}</label>`;
+  const box=document.createElement("div");box.className="chips";
+  f.vals.forEach(v=>{
+    const on=state.filt[f.k].has(v);
+    const l=document.createElement("label");l.className="chk"+(on?" on":"");
+    l.innerHTML=`<input type="checkbox" ${on?"checked":""}><span>${disp(f.k,v)}</span>`;
+    l.querySelector("input").addEventListener("change",e=>{
+      e.target.checked?state.filt[f.k].add(v):state.filt[f.k].delete(v);
+      state.drill=null;render();buildFilters();});
+    box.appendChild(l);
+  });
+  wrap.appendChild(box);host.appendChild(wrap);
+}
+function buildFilters(){
+  const ds=curDS(),host=document.getElementById("filters");host.innerHTML="";
+  ds.filters.forEach(f=>chipGroup(host,f));
+  const th=document.getElementById("toggles");th.innerHTML="";
+  ds.toggles.forEach(t=>{
+    const on=!!state.tog[t.k];
+    const l=document.createElement("label");l.className="toggle";
+    l.innerHTML=`<input type="checkbox" ${on?"checked":""}> ${t.l}`;
+    l.querySelector("input").addEventListener("change",e=>{state.tog[t.k]=e.target.checked;state.drill=null;render();});
+    th.appendChild(l);
+  });
+}
+function fillSelect(id,dims,extraNone){
+  const s=document.getElementById(id);s.innerHTML="";
+  if(extraNone){}
+  dims.forEach(d=>{const o=document.createElement("option");o.value=d.k;o.textContent=d.l;s.appendChild(o);});
+  if(extraNone){const o=document.createElement("option");o.value="";o.textContent="— без разбивки —";s.appendChild(o);}
+}
+function buildControls(){
+  const ds=curDS();
+  fillSelect("rowDim",ds.dims,false);
+  fillSelect("colDim",ds.dims,true);
+  const ms=document.getElementById("measure");ms.innerHTML="";
+  Object.entries(ds.measures).forEach(([k,m])=>{const o=document.createElement("option");o.value=k;o.textContent=m.label;ms.appendChild(o);});
+  document.getElementById("rowDim").value=state.rowDim;
+  document.getElementById("colDim").value=state.colDim;
+  document.getElementById("measure").value=state.measure;
+  buildFilters();
+}
+function initFilterState(){
+  const ds=curDS();state.filt={};
+  ds.filters.forEach(f=>{const def=ds.defFilt[f.k];state.filt[f.k]=new Set(def?def:f.vals);});
+  state.tog={};ds.toggles.forEach(t=>state.tog[t.k]=false);
+}
+function switchDS(dsKey){
+  state.ds=dsKey;const ds=curDS();
+  state.rowDim=ds.defaults.rowDim;state.colDim=ds.defaults.colDim;state.measure=ds.defaults.measure;
+  initFilterState();state.drill=null;state.exp.clear();
+  document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("on",b.dataset.ds===dsKey));
+  setFoot();buildControls();render();
+}
+
+document.getElementById("rowDim").addEventListener("change",e=>{state.rowDim=e.target.value;
+  if(state.colDim===state.rowDim)state.colDim=curDS().dims.map(d=>d.k).find(k=>k!==state.rowDim);
+  state.drill=null;buildControls();render();});
+document.getElementById("colDim").addEventListener("change",e=>{state.colDim=e.target.value;
+  if(state.colDim&&state.colDim===state.rowDim)state.rowDim=curDS().dims.map(d=>d.k).find(k=>k!==state.colDim);
+  state.drill=null;buildControls();render();});
+document.getElementById("measure").addEventListener("change",e=>{state.measure=e.target.value;render();});
+document.getElementById("reset").addEventListener("click",()=>switchDS(state.ds));
+document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>switchDS(b.dataset.ds)));
+
+function setFoot(){
+  const f=document.getElementById("foot");
+  if(state.ds==="places"){
+    f.innerHTML=`Среда · места. Источник агрегатов — <b>Google Maps</b> (08.07.2026); тексты в детализации — <b>Яндекс.Карты</b> (до 40 на объект, сопоставление по названию, 59/61). Объём отзывов = прокси турпотока. Зоны разведены (город/трасса/район). Средневзвеш. = Σ(рейтинг×отзывы)/Σотзывы.`;
+  }else{
+    f.innerHTML=`Голос жителя · темы. Источник — корпус <b>Telegram</b> (~122k реплик, разметка enrich: тема + тональность −1…+1 + аудитория). «Прочее» скрыто. По умолчанию — аудитория «житель». Объём = чем интересуются; тональность и % негатива = чем недовольны. Тональность — авторазметка LLM (ориентир, не истина); тексты в детализации некупированы.`;
+  }
+}
+
+// init
+function boot(){refreshDomains();initFilterState();setFoot();buildControls();render();}
+boot();
+
+Promise.all([
+  fetch("cube_reviews.json").then(r=>r.ok?r.json():null).catch(()=>null),
+  fetch("cube_residents.json").then(r=>r.ok?r.json():null).catch(()=>null)
+]).then(([rev,res])=>{
+  if(rev)REVIEWS=rev;
+  if(res){RES_ROWS=res.agg||[];RES_EX=res.ex||{};}
+  boot();
+});
+</script>
