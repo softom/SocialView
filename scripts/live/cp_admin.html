@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>КП-UI · выбор пабликов + прогресс discovery</title>
+<style>
+  :root{
+    --bg:#0f1216; --panel:#171b21; --panel2:#1e242c; --line:#2a323c;
+    --tx:#e6e9ee; --mut:#93a1b0; --acc:#4f9dfd; --ok:#3fbf7f; --no:#ef5f6b;
+    --warn:#e6b83c; --run:#4f9dfd; --pend:#8a97a6;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--tx);
+       font:14px/1.45 -apple-system,Segoe UI,Roboto,Arial,sans-serif}
+  header{padding:14px 20px;border-bottom:1px solid var(--line);
+         display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:var(--panel)}
+  h1{font-size:16px;margin:0;font-weight:650}
+  .sub{color:var(--mut);font-size:12px}
+  .badge{padding:2px 8px;border-radius:20px;font-size:11px;border:1px solid var(--line)}
+  .badge.ro{color:var(--warn);border-color:var(--warn)}
+  .badge.rw{color:var(--ok);border-color:var(--ok)}
+  .badge.demo{color:var(--acc);border-color:var(--acc)}
+  nav{display:flex;gap:4px;margin-left:auto}
+  nav button{background:transparent;color:var(--mut);border:1px solid var(--line);
+             padding:6px 14px;border-radius:8px;cursor:pointer;font-size:13px}
+  nav button.on{color:var(--tx);border-color:var(--acc);background:var(--panel2)}
+  main{padding:20px;max-width:1100px;margin:0 auto}
+  .sum{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+       padding:12px 16px;min-width:120px}
+  .kpi b{display:block;font-size:22px;font-weight:700}
+  .kpi span{color:var(--mut);font-size:12px}
+  .grp{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+       margin-bottom:14px;overflow:hidden}
+  .grp>h3{margin:0;padding:11px 16px;font-size:14px;background:var(--panel2);
+          border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+  .grp>h3 .geo{color:var(--mut);font-weight:400;font-size:12px}
+  .grp>h3 .bulk{margin-left:auto;display:flex;gap:6px}
+  .card{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line)}
+  .card:last-child{border-bottom:0}
+  .plat{font-size:10px;font-weight:700;padding:2px 6px;border-radius:5px;letter-spacing:.5px}
+  .plat.vk{background:#2b4b7d;color:#cfe0ff}
+  .plat.tg{background:#245b6e;color:#c9eefb}
+  .plat.ok{background:#7d5a2b;color:#ffe6c0}
+  .nm{font-weight:600}
+  .meta{color:var(--mut);font-size:12px;display:flex;gap:10px;flex-wrap:wrap;margin-top:2px}
+  .meta a{color:var(--acc);text-decoration:none}
+  .grow{flex:1;min-width:0}
+  .act{display:flex;gap:6px}
+  button.ok,button.no,button.gh{border:none;border-radius:8px;padding:7px 12px;
+       cursor:pointer;font-size:13px;font-weight:600}
+  button.ok{background:var(--ok);color:#07130c}
+  button.no{background:transparent;color:var(--no);border:1px solid var(--no)}
+  button.gh{background:transparent;color:var(--mut);border:1px solid var(--line);font-weight:500;font-size:12px;padding:5px 10px}
+  button:disabled{opacity:.4;cursor:default}
+  table{width:100%;border-collapse:collapse}
+  .prog th,.prog td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);font-size:13px}
+  .prog th{color:var(--mut);font-weight:500;font-size:12px}
+  .fo-row td{background:var(--panel2);font-weight:650}
+  .st{font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid}
+  .st.done{color:var(--ok);border-color:var(--ok)}
+  .st.pending{color:var(--pend);border-color:var(--pend)}
+  .st.running{color:var(--run);border-color:var(--run)}
+  .st.error{color:var(--no);border-color:var(--no)}
+  .num{font-variant-numeric:tabular-nums}
+  .empty{color:var(--mut);text-align:center;padding:48px 20px}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);
+         background:var(--panel2);border:1px solid var(--line);padding:10px 18px;
+         border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none}
+  .toast.show{opacity:1}
+  .hint{color:var(--mut);font-size:12px;margin:-6px 0 16px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>КП-UI · копипаста</h1>
+    <div class="sub">выбор пабликов discovery + прогресс панели</div>
+  </div>
+  <span id="mode" class="badge">…</span>
+  <nav>
+    <button data-tab="cand" class="on">Кандидаты</button>
+    <button data-tab="prog">Прогресс</button>
+  </nav>
+</header>
+<main>
+  <div id="hint" class="hint"></div>
+
+  <section id="tab-cand">
+    <div class="sum" id="cand-sum"></div>
+    <div id="cand-list"></div>
+  </section>
+
+  <section id="tab-prog" style="display:none">
+    <div class="sum" id="prog-sum"></div>
+    <table class="prog"><thead><tr>
+      <th>Город</th><th>Discovery</th><th>Панель</th>
+      <th class="num">Ожидают</th><th class="num">Приняты</th><th>Найдено</th>
+    </tr></thead><tbody id="prog-body"></tbody></table>
+  </section>
+</main>
+<div id="toast" class="toast"></div>
+
+<script>
+const API = "/live/api/cp";   // за Caddy handle_path /live* сервер срезает префикс
+const $ = s => document.querySelector(s);
+let CAN_WRITE = false, DEMO = false;
+
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove('show'),1800); }
+
+async function api(path, opts){ const r=await fetch(API+path,opts);
+  if(!r.ok){ const e=await r.json().catch(()=>({error:r.statusText})); throw new Error(e.error||r.statusText); }
+  return r.json(); }
+
+function kpi(v,label){ return `<div class="kpi"><b class="num">${v}</b><span>${label}</span></div>`; }
+function esc(s){ return (s==null?'':String(s)).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function fmtN(n){ return n==null?'—':Number(n).toLocaleString('ru-RU'); }
+
+async function initMode(){
+  try{ const w=await api('/whoami'); CAN_WRITE=w.can_write; DEMO=w.demo;
+    const b=$('#mode');
+    if(DEMO){ b.textContent='DEMO'; b.className='badge demo'; }
+    else if(CAN_WRITE){ b.textContent='можно править'; b.className='badge rw'; }
+    else { b.textContent='только чтение'; b.className='badge ro'; }
+    $('#hint').textContent = CAN_WRITE
+      ? (DEMO ? 'Демо-данные, БД не подключена. Действия не сохраняются.' : 'Клик Принять/Отклонить = явное разрешение Артёма (пишется в аудит-лог).')
+      : (w.auth==='token' ? 'Read-only: нужен write-токен (X-CP-Token) для действий.'
+                          : 'Read-only: подними SSH-туннель к серверу, чтобы принимать/отклонять паблики.');
+  }catch(e){ $('#mode').textContent='нет связи'; }
+}
+
+async function loadCandidates(){
+  const list=$('#cand-list'), sum=$('#cand-sum');
+  list.innerHTML='<div class="empty">загрузка…</div>';
+  try{
+    const d=await api('/candidates');
+    sum.innerHTML = kpi(d.total,'кандидатов на ревью') + kpi(d.groups.length,'городов');
+    if(!d.total){ list.innerHTML='<div class="empty">Нет пабликов на ревью.<br>Запусти discovery (КП-Д1) — кандидаты появятся здесь.</div>'; return; }
+    list.innerHTML = d.groups.map(g=>{
+      const geo=[g.fo,g.region].filter(Boolean).join(' · ');
+      const rows=g.items.map(cardHTML).join('');
+      const bulk = CAN_WRITE ? `<div class="bulk">
+        <button class="gh" onclick="bulk('${esc(g.city)}','approved')">принять все</button>
+        <button class="gh" onclick="bulk('${esc(g.city)}','rejected')">отклонить все</button></div>` : '';
+      return `<div class="grp" data-city="${esc(g.city)}">
+        <h3>${esc(g.city)} <span class="geo">${esc(geo)} · ${g.items.length}</span>${bulk}</h3>
+        ${rows}</div>`;
+    }).join('');
+  }catch(e){ list.innerHTML=`<div class="empty">ошибка: ${esc(e.message)}</div>`; }
+}
+
+function cardHTML(p){
+  const hits = (p.hits||[]).length ? `<span title="совпавшие запросы">🔎 ${esc((p.hits||[]).join(', '))}</span>` : '';
+  const link = p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.url)}</a>` : '';
+  const act = CAN_WRITE ? `<div class="act">
+      <button class="ok" onclick="decide(${p.public_id},'approved',this)">Принять</button>
+      <button class="no" onclick="decide(${p.public_id},'rejected',this)">Отклонить</button></div>` : '';
+  return `<div class="card" data-id="${p.public_id}">
+    <span class="plat ${esc(p.platform)}">${esc((p.platform||'').toUpperCase())}</span>
+    <div class="grow">
+      <div class="nm">${esc(p.name)||'(без имени)'}</div>
+      <div class="meta"><span>${esc(p.kind)||'—'}</span><span>👥 ${fmtN(p.members)}</span>${hits}${link}</div>
+    </div>${act}</div>`;
+}
+
+async function decide(id, decision, btn){
+  if(btn){ btn.parentElement.querySelectorAll('button').forEach(b=>b.disabled=true); }
+  try{
+    const r=await api('/decide',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({public_id:id,decision})});
+    if(r.count){ const card=document.querySelector(`.card[data-id="${id}"]`);
+      if(card){ card.style.transition='opacity .25s'; card.style.opacity=0; setTimeout(()=>pruneGroup(card),260); }
+      toast(decision==='approved'?'принят':'отклонён');
+    } else toast('уже обработан');
+  }catch(e){ toast('ошибка: '+e.message);
+    if(btn) btn.parentElement.querySelectorAll('button').forEach(b=>b.disabled=false); }
+}
+
+async function bulk(city, decision){
+  const grp=document.querySelector(`.grp[data-city="${CSS.escape(city)}"]`);
+  const ids=[...grp.querySelectorAll('.card')].map(c=>+c.dataset.id);
+  if(!ids.length) return;
+  try{
+    const r=await api('/decide',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({public_ids:ids,decision})});
+    toast(`${decision==='approved'?'приняты':'отклонены'}: ${r.count}`);
+    loadCandidates();
+  }catch(e){ toast('ошибка: '+e.message); }
+}
+
+function pruneGroup(card){
+  const grp=card.closest('.grp'); card.remove();
+  if(grp && !grp.querySelector('.card')) grp.remove();
+  if(!document.querySelector('#cand-list .card')) loadCandidates();
+}
+
+async function loadProgress(){
+  const body=$('#prog-body'), sum=$('#prog-sum');
+  try{
+    const d=await api('/progress'); const s=d.summary;
+    sum.innerHTML = kpi(`${s.cities_done}/${s.cities_total}`,'городов проработано')
+      + kpi(s.cities_active,'активных в панели')
+      + kpi(s.cand_pending,'кандидатов ждут')
+      + kpi(s.cand_approved,'принято пабликов');
+    let html='', curFO=null;
+    for(const r of d.rows){
+      const fo=(r.fo||'—')+' · '+(r.region||'');
+      if(fo!==curFO){ curFO=fo; html+=`<tr class="fo-row"><td colspan="6">${esc(fo)}</td></tr>`; }
+      html+=`<tr>
+        <td>${esc(r.city)}</td>
+        <td><span class="st ${esc(r.discovery_status)}">${esc(r.discovery_status)}</span></td>
+        <td>${esc(r.panel_status)}</td>
+        <td class="num">${r.cand_pending||0}</td>
+        <td class="num">${r.cand_approved||0}</td>
+        <td class="num">${(+r.cand_pending||0)+(+r.cand_approved||0)}</td>
+      </tr>`;
+    }
+    body.innerHTML = html || '<tr><td colspan="6" class="empty">нет городов в панели</td></tr>';
+  }catch(e){ body.innerHTML=`<tr><td colspan="6" class="empty">ошибка: ${esc(e.message)}</td></tr>`; }
+}
+
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+  const t=b.dataset.tab;
+  $('#tab-cand').style.display = t==='cand'?'':'none';
+  $('#tab-prog').style.display = t==='prog'?'':'none';
+  if(t==='prog') loadProgress(); else loadCandidates();
+});
+
+(async()=>{ await initMode(); await loadCandidates();
+  setInterval(()=>{ if($('#tab-prog').style.display!=='none') loadProgress(); }, 30000); })();
+</script>
+</body>
+</html>
