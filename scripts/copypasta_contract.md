@@ -22,6 +22,10 @@ DDL — `scripts/migrations/2026-07-13_copypasta.sql`. Все аддитивно
 ### `sightings` — встречаемость текст × паблик × дата
 `sighting_id` · `text_id`→texts · `public_id`→publics · `posted_at` · `city` (резолв) · `source_scope panel|external` (panel=Д1, external=Д2) · `author_hash`. UNIQUE(`text_id`,`public_id`,`posted_at`).
 
+### `cp_audit` — аудит write-действий UI (миграция `2026-07-13c`)
+`audit_id` · `ts` · `actor` (личность за auth) · `action` (sel_approve|sel_reject|cluster_enable|…) · `target_type public|cluster|city` · `target_id` · `old_value` · `new_value` · `note`.
+**Правило (для `КП-UI`):** каждый guarded-write пишет строку аудита **В ТОЙ ЖЕ ТРАНЗАКЦИИ** (UPDATE + INSERT cp_audit → один COMMIT), иначе аудит разойдётся с состоянием. Append-only (без UPDATE/DELETE). Решение Фундамента: таблица, НЕ файл (атомарно, запрашиваемо, в бэкапе БД).
+
 ## Общая либа `scripts/copypasta_lib.py` (единая для всех — не дублировать)
 - `normalize(text) -> str` — трим, схлоп пробелов, срез эмодзи-хвостов/ссылок-utm, lower. **Одна реализация для всех сессий** (иначе md5 разойдутся).
 - `norm_md5(text) -> str` — md5 от `normalize`. Дедуп **глобальный** (не per-city — урок 2026-07-13).
