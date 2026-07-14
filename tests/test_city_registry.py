@@ -44,6 +44,16 @@ def test_rejects_empty_geo_tokens():
         )
 
 
+def test_rejects_single_geo_token():
+    """geo_tokens = «город И область» (≥2): одиночный токен без области ослабляет
+    гео-защиту от тёзок → ValidationError (ревью КП-Аудит #1)."""
+    with pytest.raises(ValidationError):
+        CityRegistry.model_validate(
+            {"cities": [{"city": "Рязань", "region": "Рязанская область",
+                         "geo_tokens": ["рязань"], "type": "t"}]}  # нет области-токена
+        )
+
+
 def test_rejects_duplicate_cities():
     with pytest.raises(ValidationError):
         CityRegistry.model_validate({"cities": [

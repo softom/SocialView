@@ -1,8 +1,9 @@
 # SocialView — рантайм-зависимости (dev). Секреты — в .env (не тут).
-pydantic>=2.7            # типизированный контракт (реестр, модели ответов)
-requests>=2.31           # VK API, Яндекс
-psycopg2-binary>=2.9     # Postgres (praktika)
-telethon>=1.36           # Telegram (user-session)
-openpyxl>=3.1            # xlsx
-numpy>=1.26              # эмбеддинги/кластеризация
-scikit-learn>=1.4        # кластеризация копипаст
+# Кап мажоров: без верхней границы pydantic 3 / numpy 2 и т.п. уронят CI без единого коммита.
+pydantic>=2.7,<3          # типизированный контракт (реестр, модели ответов)
+requests>=2.31,<3         # VK API, Яндекс
+psycopg2-binary>=2.9,<3   # Postgres (praktika)
+telethon>=1.36,<2         # Telegram (user-session)
+openpyxl>=3.1,<4          # xlsx
+numpy>=1.26,<3            # эмбеддинги/кластеризация
+scikit-learn>=1.4,<2      # кластеризация копипаст

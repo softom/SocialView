@@ -67,9 +67,13 @@ class City(BaseModel):
     district_anchors: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
-    def _geo_tokens_nonempty(self) -> City:
-        if not self.geo_tokens:
-            raise ValueError(f"город '{self.city}': пустой geo_tokens (нужны город+область)")
+    def _geo_tokens_city_and_region(self) -> City:
+        # geo_tokens = «город И область» (≥2): одиночный токен молча ослабляет гео-защиту
+        # от тёзок — класс бага «Соборная гора = Плёс», ради которого поле и существует.
+        if len(self.geo_tokens) < 2:
+            raise ValueError(
+                f"город '{self.city}': geo_tokens={self.geo_tokens} — нужны минимум "
+                f"город + область (≥2 токена)")
         return self
 
 
@@ -96,7 +100,9 @@ class CityRegistry(BaseModel):
 
 
 def load_city_registry(path: str | Path = DEFAULT_PATH) -> CityRegistry:
-    """Прочитать и ПРОВАЛИДИРОВАТЬ реестр. Кидает pydantic.ValidationError на битой структуре."""
+    """Прочитать и ПРОВАЛИДИРОВАТЬ реестр. Может кинуть:
+    FileNotFoundError (нет файла) · json.JSONDecodeError (битый JSON) ·
+    pydantic.ValidationError (структура не по модели)."""
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     return CityRegistry.model_validate(data)
 
