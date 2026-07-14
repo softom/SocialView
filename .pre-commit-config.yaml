@@ -1,0 +1,17 @@
+# Локальные проверки перед коммитом. Установка (один раз):
+#   pip install pre-commit && pre-commit install
+# Тогда ruff+формат+синтаксис гоняются автоматически на `git commit`.
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.6.9
+    hooks:
+      - id: ruff              # lint (add --fix чтобы авто-чинить)
+        args: [--select, "E9,F63,F7,F82"]   # блокируем только «точно баг»; полный lint — в CI
+      - id: ruff-format       # форматирование
+  - repo: local
+    hooks:
+      - id: compile
+        name: py_compile (синтаксис)
+        entry: python -m compileall -q scripts
+        language: system
+        pass_filenames: false

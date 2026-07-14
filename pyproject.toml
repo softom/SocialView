@@ -1,0 +1,26 @@
+# SocialView — конфиг инструментов качества (сетки безопасности).
+# Python-проект: ruff (lint+format) + mypy (типы). Строгость наращиваем постепенно.
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["scripts/live/cube_live.html", "scripts/live/cube_template.html"]
+
+[tool.ruff.lint]
+# Стартовый набор: реальные баги + гигиена импортов, без педантизма.
+# E9/F63/F7/F82 — «точно баг» (синтаксис, undefined-имена) — блокирующие в CI.
+select = ["E4", "E7", "E9", "F", "W", "I", "B", "UP"]
+ignore = [
+  "E501",  # длину строки не блокируем (форматтер сам)
+  "B008",  # вызовы в дефолтах аргументов — местами осознанно
+]
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/live/server.py" = ["E402"]  # импорты после докстроки-конфига
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true      # psycopg2/telethon/requests без стабов
+warn_redundant_casts = true
+warn_unused_ignores = true
+# strict — цель на будущее (когда добавим аннотации); сейчас нестрого.

@@ -1,12 +1,15 @@
 # Практика 2026 — ПУБЛИЧНЫЙ репозиторий: только код (scripts/ + Данные/).
 # Всё остальное (вика Obsidian, MEDIA, .obsidian, .claude) — НЕ трекаем: живёт в Dropbox.
 
-# --- allowlist: по умолчанию игнор всего в корне, кроме кода ---
+# --- allowlist: по умолчанию игнор всего в корне, кроме кода и конфигов ---
 /*
 !/.gitignore
 !/README.md
 !/scripts/
 !/Данные/
+!/.github/
+!/pyproject.toml
+!/.pre-commit-config.yaml
 
 # --- секреты и мусор ВНУТРИ разрешённых папок (defense-in-depth к scripts/.gitignore) ---
 **/.env
