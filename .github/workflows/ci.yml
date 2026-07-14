@@ -12,7 +12,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install tools
-        run: pip install ruff mypy types-requests
+        run: pip install ruff mypy types-requests pydantic
 
       # --- БЛОКИРУЮЩИЕ: ломают сборку (реальные поломки) ---
       - name: Syntax (compile all .py)
@@ -36,3 +36,4 @@ jobs:
         run: |
           pip install pytest
           if git ls-files '*test_*.py' 'tests/*.py' | grep -q .; then pytest -q; else echo "тестов пока нет"; fi
+        # pydantic ставится на шаге Install tools

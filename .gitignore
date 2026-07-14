@@ -7,9 +7,11 @@
 !/README.md
 !/scripts/
 !/Данные/
+!/tests/
 !/.github/
 !/pyproject.toml
 !/.pre-commit-config.yaml
+!/requirements.txt
 
 # --- секреты и мусор ВНУТРИ разрешённых папок (defense-in-depth к scripts/.gitignore) ---
 **/.env
