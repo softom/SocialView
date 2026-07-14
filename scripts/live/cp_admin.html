@@ -120,6 +120,7 @@ async function api(path, opts){ opts = opts || {};
 function kpi(v,label){ return `<div class="kpi"><b class="num">${v}</b><span>${label}</span></div>`; }
 function esc(s){ return (s==null?'':String(s)).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 function fmtN(n){ return n==null?'—':Number(n).toLocaleString('ru-RU'); }
+function safeUrl(u){ return /^https?:\/\//i.test(u||'') ? u : ''; }  // только http(s): URL паблика недоверенный (VK/TG) — не пускаем javascript:/data: (в sessionStorage лежит write-токен)
 
 async function initMode(){
   try{ const w=await api('/whoami'); CAN_WRITE=w.can_write; DEMO=w.demo;
@@ -176,7 +177,7 @@ async function loadCandidates(){
 
 function cardHTML(p){
   const hits = (p.hits||[]).length ? `<span title="совпавшие запросы">🔎 ${esc((p.hits||[]).join(', '))}</span>` : '';
-  const link = p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.url)}</a>` : '';
+  const link = safeUrl(p.url) ? `<a href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener">${esc(p.url)}</a>` : '';
   const act = CAN_WRITE ? `<div class="act">
       <button class="ok" onclick="decide(${p.public_id},'approved',this)">Принять</button>
       <button class="no" onclick="decide(${p.public_id},'rejected',this)">Отклонить</button></div>` : '';
