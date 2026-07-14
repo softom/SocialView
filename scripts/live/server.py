@@ -16,6 +16,13 @@ import json, time, threading, collections, os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import psycopg2
 import psycopg2.extras
+from cp_models import (
+    CandidatesResponse,
+    DecideResponse,
+    HealthResponse,
+    ProgressResponse,
+    WhoamiResponse,
+)
 
 BASE = os.environ.get("CP_BASE", "/opt/cube-app")
 ENV  = os.environ.get("CP_ENV", "/opt/praktika/.env")
@@ -277,6 +284,10 @@ class H(BaseHTTPRequestHandler):
     def _json(self, code, obj):
         self._send(code, json.dumps(obj, ensure_ascii=False, default=str), "application/json; charset=utf-8")
 
+    def _model(self, code, model):
+        """Ответ через Pydantic-модель: валидация на выходе + нормализация формы (стратегия §3)."""
+        self._json(code, model.model_dump(mode="json"))
+
     def _can_write(self):
         """§5б: токен задан → нужен X-CP-Token (публичный режим); иначе → только localhost (туннель)."""
         token = None if DEMO else env_get("CP_WRITE_TOKEN")
@@ -296,18 +307,20 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, json.dumps(payload, ensure_ascii=False), "application/json; charset=utf-8")
             if path == "/api/health":
                 res, age = residents_cached()
-                return self._json(200, {"ok": True, "agg_rows": len(res["agg"]), "cache_age_s": age})
+                return self._model(200, HealthResponse(ok=True, agg_rows=len(res["agg"]), cache_age_s=age))
             # --- КП-UI ---
             if path == "/cp":
                 return self._send(200, load("cp_admin.html"), "text/html; charset=utf-8")
             if path == "/api/cp/whoami":
-                return self._json(200, {"can_write": self._can_write(), "remote": self.client_address[0],
-                                        "demo": DEMO, "actor": ACTOR,
-                                        "auth": "token" if (not DEMO and env_get("CP_WRITE_TOKEN")) else "tunnel"})
+                return self._model(200, WhoamiResponse(
+                    can_write=self._can_write(), remote=self.client_address[0], demo=DEMO, actor=ACTOR,
+                    auth="token" if (not DEMO and env_get("CP_WRITE_TOKEN")) else "tunnel"))
             if path == "/api/cp/candidates":
-                return self._json(200, demo_candidates() if DEMO else cp_candidates())
+                return self._model(200, CandidatesResponse.model_validate(
+                    demo_candidates() if DEMO else cp_candidates()))
             if path == "/api/cp/progress":
-                return self._json(200, demo_progress() if DEMO else cp_progress())
+                return self._model(200, ProgressResponse.model_validate(
+                    demo_progress() if DEMO else cp_progress()))
             return self._send(404, "not found", "text/plain; charset=utf-8")
         except Exception as e:  # noqa: BLE001
             return self._send(500, "error: " + str(e), "text/plain; charset=utf-8")
@@ -330,7 +343,7 @@ class H(BaseHTTPRequestHandler):
                 return self._json(400, {"error": "public_id|public_ids обязателен"})
             remote = self.client_address[0]
             res = demo_decide(ids, decision, remote) if DEMO else cp_decide(ids, decision, remote)
-            return self._json(200, res)
+            return self._model(200, DecideResponse.model_validate(res))
         except Exception as e:  # noqa: BLE001
             return self._json(500, {"error": f"{type(e).__name__}: {str(e)[:300]}"})
 
