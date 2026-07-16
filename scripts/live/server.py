@@ -99,6 +99,16 @@ def load(name):
         return f.read()
 
 
+def read_version():
+    """Commit прода из BASE/VERSION (пишет deploy_live.sh: `git rev-parse REF` = полный SHA).
+    None, если файла нет / не читается — health не должен падать (P0#2 «Git=источник истины»)."""
+    try:
+        with open(os.path.join(BASE, "VERSION"), encoding="utf-8") as f:
+            return f.read().strip() or None
+    except OSError:
+        return None
+
+
 # ======================= КП-UI: копипаст-панель (аддитивно) =======================
 def q_all(sql, params=None):
     conn = psycopg2.connect(db_url(), connect_timeout=15)
@@ -296,7 +306,8 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, json.dumps(payload, ensure_ascii=False), "application/json; charset=utf-8")
             if path == "/api/health":
                 res, age = residents_cached()
-                return self._json(200, {"ok": True, "agg_rows": len(res["agg"]), "cache_age_s": age})
+                return self._json(200, {"ok": True, "version": read_version(),
+                                        "agg_rows": len(res["agg"]), "cache_age_s": age})
             # --- КП-UI ---
             if path == "/cp":
                 return self._send(200, load("cp_admin.html"), "text/html; charset=utf-8")
