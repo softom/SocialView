@@ -70,7 +70,7 @@ health_ok(){
   done
   return 1
 }
-systemctl restart "$SVC"
+systemctl restart "$SVC" || true   # F4: голый restart под set -e убил бы скрипт до отката → health_ok единственный арбитр
 if health_ok; then
   echo "OK: развёрнут $COMMIT, health зелёный"
 else
