@@ -106,17 +106,21 @@
 const API = "/live/api/cp";   // за Caddy handle_path /live* сервер срезает префикс
 const $ = s => document.querySelector(s);
 let CAN_WRITE = false, DEMO = false;
+let TOKEN = sessionStorage.getItem('cp_write_token') || '';   // write-токен (токен-режим); в памяти вкладки
 
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show');
   clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove('show'),1800); }
 
-async function api(path, opts){ const r=await fetch(API+path,opts);
+async function api(path, opts){ opts = opts || {};
+  if(TOKEN){ opts.headers = Object.assign({}, opts.headers, {'X-CP-Token': TOKEN}); }  // шлём на все запросы: whoami тоже, чтобы can_write учёл токен
+  const r=await fetch(API+path,opts);
   if(!r.ok){ const e=await r.json().catch(()=>({error:r.statusText})); throw new Error(e.error||r.statusText); }
   return r.json(); }
 
 function kpi(v,label){ return `<div class="kpi"><b class="num">${v}</b><span>${label}</span></div>`; }
 function esc(s){ return (s==null?'':String(s)).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 function fmtN(n){ return n==null?'—':Number(n).toLocaleString('ru-RU'); }
+function safeUrl(u){ return /^https?:\/\//i.test(u||'') ? u : ''; }  // только http(s): URL паблика недоверенный (VK/TG) — не пускаем javascript:/data: (в sessionStorage лежит write-токен)
 
 async function initMode(){
   try{ const w=await api('/whoami'); CAN_WRITE=w.can_write; DEMO=w.demo;
@@ -124,12 +128,32 @@ async function initMode(){
     if(DEMO){ b.textContent='DEMO'; b.className='badge demo'; }
     else if(CAN_WRITE){ b.textContent='можно править'; b.className='badge rw'; }
     else { b.textContent='только чтение'; b.className='badge ro'; }
-    $('#hint').textContent = CAN_WRITE
-      ? (DEMO ? 'Демо-данные, БД не подключена. Действия не сохраняются.' : 'Клик Принять/Отклонить = явное разрешение Артёма (пишется в аудит-лог).')
-      : (w.auth==='token' ? 'Read-only: нужен write-токен (X-CP-Token) для действий.'
-                          : 'Read-only: подними SSH-туннель к серверу, чтобы принимать/отклонять паблики.');
+    renderHint(w);
   }catch(e){ $('#mode').textContent='нет связи'; }
 }
+
+function renderHint(w){
+  const h=$('#hint');
+  if(CAN_WRITE){
+    h.innerHTML = (DEMO ? 'Демо-данные, БД не подключена. Действия не сохраняются.'
+                        : 'Клик Принять/Отклонить = явное разрешение Артёма (аудит-лог cp_audit).')
+      + (w.auth==='token' ? ' <button class="gh" onclick="clearToken()">🔑 сбросить токен</button>' : '');
+  } else if(w.auth==='token'){
+    h.innerHTML = 'Read-only. Введите write-токен для действий: '
+      + '<input id="tok" type="password" placeholder="X-CP-Token" '
+      + 'style="background:var(--panel2);border:1px solid var(--line);color:var(--tx);'
+      + 'border-radius:6px;padding:5px 8px;width:220px" '
+      + 'onkeydown="if(event.key===\'Enter\')setToken()">'
+      + ' <button class="gh" onclick="setToken()">Войти</button>'
+      + (TOKEN ? ' <span style="color:var(--no)">токен неверный</span>' : '');
+  } else {
+    h.textContent = 'Read-only: подними SSH-туннель к серверу, чтобы принимать/отклонять паблики.';
+  }
+}
+function setToken(){ const el=$('#tok'); const v=(el&&el.value||'').trim(); if(!v) return;
+  TOKEN=v; sessionStorage.setItem('cp_write_token',v); reinit(); }
+function clearToken(){ TOKEN=''; sessionStorage.removeItem('cp_write_token'); reinit(); }
+async function reinit(){ await initMode(); loadCandidates(); }
 
 async function loadCandidates(){
   const list=$('#cand-list'), sum=$('#cand-sum');
@@ -153,7 +177,7 @@ async function loadCandidates(){
 
 function cardHTML(p){
   const hits = (p.hits||[]).length ? `<span title="совпавшие запросы">🔎 ${esc((p.hits||[]).join(', '))}</span>` : '';
-  const link = p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.url)}</a>` : '';
+  const link = safeUrl(p.url) ? `<a href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener">${esc(p.url)}</a>` : '';
   const act = CAN_WRITE ? `<div class="act">
       <button class="ok" onclick="decide(${p.public_id},'approved',this)">Принять</button>
       <button class="no" onclick="decide(${p.public_id},'rejected',this)">Отклонить</button></div>` : '';
