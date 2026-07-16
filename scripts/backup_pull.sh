@@ -66,9 +66,12 @@ prune_backups(){
     (( weeks_kept >= 4 )) && break
     f="${files[i]}"; d="${f#praktika_}"; d="${d:0:8}"
     wk="$(date -d "$d" +%G-%V 2>/dev/null || echo "$d")"
-    if [ -z "${wk_seen[$wk]:-}" ]; then wk_seen[$wk]=1; keep["$f"]=1; ((weeks_kept++)); fi
+    if [ -z "${wk_seen[$wk]:-}" ]; then wk_seen[$wk]=1; keep["$f"]=1; ((++weeks_kept)); fi
   done
-  for f in "${files[@]}"; do [ -z "${keep[$f]:-}" ] && rm -f -- "$BACKUP_DIR/$f"; done
+  for f in "${files[@]}"; do
+    if [ -z "${keep[$f]:-}" ]; then rm -f -- "$BACKUP_DIR/$f"; fi
+  done
+  return 0   # prune никогда не валит скрипт (иначе set -e убьёт до last-success)
 }
 prune_backups
 
