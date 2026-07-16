@@ -42,7 +42,8 @@ SSH=(ssh -i "$SSH_KEY" -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChe
 "${SSH[@]}" 'cat > /tmp/sv_release.tar' <"$TAR" || fail "не удалось передать релиз на сервер"
 
 # --- 2. серверная часть: бэкап → оверлей → VERSION → restart → healthcheck → откат ---
-"${SSH[@]}" "COMMIT='$COMMIT' KEEP='$KEEP_BACKUPS' bash -s" <<'REMOTE'
+# F1: под локальным set -e `cmd; rc=$?` недостижим (выход на cmd) → оборачиваем в if/then/else.
+if "${SSH[@]}" "COMMIT='$COMMIT' KEEP='$KEEP_BACKUPS' bash -s" <<'REMOTE'
 set -euo pipefail
 APP=/opt/cube-app; BAK=/opt/cube-app-backups; SVC=praktika-live.service
 CODE="server.py cube_live.html cp_admin.html cp_models.py"
@@ -60,12 +61,20 @@ done
 echo "$COMMIT" > "$APP/VERSION"
 rm -rf "$STG" /tmp/sv_release.tar
 
-# 2c. рестарт + healthcheck
-restart_ok(){ systemctl restart "$SVC"; sleep 2; curl -fsS -m 10 http://127.0.0.1:8600/api/health >/dev/null; }
-if restart_ok; then
+# 2c. рестарт + healthcheck С РЕТРАЯМИ (F2: медленный старт сервиса ≠ повод откатывать хороший деплой)
+health_ok(){
+  local i
+  for i in $(seq 1 10); do
+    if curl -fsS -m 5 http://127.0.0.1:8600/api/health >/dev/null 2>&1; then return 0; fi
+    sleep 1
+  done
+  return 1
+}
+systemctl restart "$SVC"
+if health_ok; then
   echo "OK: развёрнут $COMMIT, health зелёный"
 else
-  echo "HEALTHCHECK FAIL → откат из $PRE" >&2
+  echo "HEALTHCHECK FAIL (10с ретраев) → откат из $PRE" >&2
   tar xzf "$PRE" -C "$APP"
   systemctl restart "$SVC" || true
   exit 1
@@ -80,6 +89,8 @@ prune_bak(){
 }
 prune_bak
 REMOTE
-rc=$?
-[ "$rc" -eq 0 ] || fail "серверная часть вернула $rc (см. вывод выше; при HEALTHCHECK FAIL откат уже выполнен)"
-echo "ГОТОВО: $COMMIT в проде. Проверь https://2vhutemas.ru/live/api/health (version=$COMMIT — после правки server.py от SV-Подача)."
+then
+  echo "ГОТОВО: $COMMIT в проде. Проверь https://2vhutemas.ru/live/api/health (version=$COMMIT — после правки server.py от SV-Подача)."
+else
+  fail "серверная часть упала (при HEALTHCHECK FAIL откат уже выполнен на сервере; см. вывод выше)"
+fi
