@@ -22,41 +22,56 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import tg_backfill  # noqa: E402  (load_env/require)
 
 
-def fetch_metrics(conn) -> dict:
+def fetch_metrics(conn, city: str) -> dict:
+    """Все выборки — ОТНОСИТЕЛЬНО города исследования T=city (не глобально)."""
     m: dict = {}
     with conn.cursor() as cur:
         cur.execute("SET search_path TO praktika,public")
 
-        cur.execute("SELECT status, source, count(*) FROM collection_jobs GROUP BY 1,2")
+        # очередь засева — только job'ы города исследования (collection_jobs.city_hint)
+        cur.execute("SELECT status, source, count(*) FROM collection_jobs "
+                    "WHERE city_hint=%s GROUP BY 1,2", (city,))
         m["jobs"] = cur.fetchall()
 
+        # всё в рамках T: сообщения/авторы/резиденты/каналы/рёбра/кандидаты города
         cur.execute("""SELECT
-            (SELECT count(*) FROM community_comments),
-            (SELECT count(*) FROM authors),
-            (SELECT count(*) FROM author_geo WHERE weight_rough>=0.9),
-            (SELECT count(*) FROM community_geo),
-            (SELECT count(*) FROM community_edges),
+            (SELECT count(*) FROM community_comments WHERE city=%(t)s),
+            (SELECT count(*) FROM author_geo WHERE city=%(t)s),
+            (SELECT count(*) FROM author_geo WHERE city=%(t)s AND weight_rough>=0.9),
+            (SELECT count(*) FROM community_geo WHERE city=%(t)s),
+            (SELECT count(*) FROM community_edges e
+               WHERE e.src_community_id IN
+                     (SELECT community_id FROM community_geo WHERE city=%(t)s)),
             (SELECT count(*) FROM (
-               SELECT DISTINCT dst_ref FROM community_edges e
-               WHERE NOT EXISTS (SELECT 1 FROM communities co
-                   WHERE co.url = replace(replace(e.dst_ref,'tme:',''),'vk:',''))) t)""")
+               SELECT DISTINCT e.dst_ref FROM community_edges e
+               WHERE e.src_community_id IN
+                     (SELECT community_id FROM community_geo WHERE city=%(t)s)
+                 AND NOT EXISTS (SELECT 1 FROM communities co
+                     WHERE co.url = replace(replace(e.dst_ref,'tme:',''),'vk:',''))) t)""",
+                    {"t": city})
         (m["msgs"], m["authors"], m["residents"], m["cgeo"],
          m["edges"], m["new_cand"]) = cur.fetchone()
 
-        cur.execute("""SELECT city, count(*), count(DISTINCT author_hash), count(DISTINCT community_id)
-                       FROM community_comments GROUP BY city ORDER BY 2 DESC""")
-        m["cities"] = cur.fetchall()
+        # каналы города T и их веса (для таблицы/топа) + сообщения/авторы на канал
+        cur.execute("""SELECT coalesce(co.name,'id'||cg.community_id) AS name,
+                   cg.weight_rough, cg.confidence,
+                   coalesce(cc.msgs,0), coalesce(cc.authors,0)
+            FROM community_geo cg
+            JOIN communities co ON co.id = cg.community_id
+            LEFT JOIN (SELECT community_id, count(*) msgs,
+                              count(DISTINCT author_hash) authors
+                       FROM community_comments WHERE city=%(t)s
+                       GROUP BY community_id) cc ON cc.community_id = cg.community_id
+            WHERE cg.city=%(t)s
+            ORDER BY cg.weight_rough DESC NULLS LAST""", {"t": city})
+        m["channels"] = cur.fetchall()
 
-        cur.execute("SELECT coalesce(kind,'(пусто)'), count(*) FROM communities GROUP BY 1 ORDER BY 2 DESC")
+        # тип каналов — только каналы города T
+        cur.execute("""SELECT coalesce(co.kind,'(пусто)'), count(*)
+            FROM communities co
+            WHERE co.id IN (SELECT community_id FROM community_geo WHERE city=%s)
+            GROUP BY 1 ORDER BY 2 DESC""", (city,))
         m["kind"] = dict(cur.fetchall())
-
-        # топ-канал по весу на город
-        cur.execute("""SELECT city, name, w FROM (
-              SELECT cg.city, coalesce(co.name,'id'||cg.community_id) name, cg.weight_rough w,
-                     row_number() OVER (PARTITION BY cg.city ORDER BY cg.weight_rough DESC) rn
-              FROM community_geo cg JOIN communities co ON co.id=cg.community_id
-              WHERE cg.weight_rough>0) s WHERE rn=1""")
-        m["top"] = {c: (n, w) for c, n, w in cur.fetchall()}
     return m
 
 
@@ -72,7 +87,7 @@ def _jobs_summary(jobs):
     return total, src, active
 
 
-def render_html(m: dict) -> str:
+def render_html(m: dict, city: str) -> str:
     total_jobs, src, active = _jobs_summary(m["jobs"])
     ts = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
@@ -95,18 +110,18 @@ def render_html(m: dict) -> str:
     ])
 
     trs = ""
-    for city, n, a, co in m["cities"]:
-        tn, tw = m["top"].get(city, ("—", None))
-        top = f"{tn[:22]} ({tw:.2f})" if tw is not None else "—"
-        trs += (f"<tr><td>{city}</td><td><b>{n:,}</b></td><td>{a:,}</td>"
-                f"<td>{co}</td><td class=top>{top}</td></tr>").replace(",", " ")
+    for name, w, conf, n, a in m["channels"]:
+        ws = f"{float(w):.2f}" if w is not None else "—"
+        cf = f"{float(conf):.2f}" if conf is not None else "—"
+        trs += (f"<tr><td>{name[:30]}</td><td><b>{ws}</b></td><td>{cf}</td>"
+                f"<td>{n:,}</td><td>{a:,}</td></tr>").replace(",", " ")
 
     kinds = " ".join(f"<span class=kchip>{k} · <b>{v}</b></span>" for k, v in m["kind"].items())
 
     return f"""<!doctype html><html lang=ru><head><meta charset=utf-8>
 <meta name=viewport content='width=device-width,initial-scale=1'>
 <meta http-equiv='cache-control' content='no-store'>
-<title>Кухня — отчёт по стадиям</title><style>
+<title>Кухня — {city}</title><style>
 body{{font-family:system-ui,sans-serif;background:#0f1115;color:#e6e6e6;margin:0;padding:24px}}
 h1{{font-size:19px;margin:0 0 2px}}h2{{font-size:14px;color:#8b93a7;margin:22px 0 8px;font-weight:600}}
 .sub{{color:#8b93a7;font-size:13px;margin:0 0 16px}}
@@ -127,11 +142,11 @@ th:first-child,td:first-child,.top{{text-align:left}}th{{color:#8b93a7;font-weig
 .note b{{color:#e6e6e6}}
 </style></head><body>
 <h1>Кухня расширения · отчёт по стадиям</h1>
-<div class=sub>Кто что делает и сколько обработал · обновлено {ts} · перезагрузка раз в минуту</div>
+<div class=sub>Город исследования: <b>{city}</b> · всё считается относительно него · обновлено {ts} · перезагрузка раз в минуту</div>
 <h2>По процедурам схемы</h2>
 <div class=flow>{flow}</div>
-<h2>Кто сколько обработал — по городам</h2>
-<table><tr><th>Город</th><th>сообщений</th><th>авторов</th><th>каналов</th><th>топ-канал (вес)</th></tr>{trs}</table>
+<h2>Каналы города «{city}» — по весу (rough)</h2>
+<table><tr><th>Канал</th><th>вес</th><th>conf</th><th>сообщений</th><th>авторов</th></tr>{trs}</table>
 <h2>Тип каналов</h2>
 <div>{kinds}</div>
 <div class=note><b>Как читать:</b> цифры — сколько прошло через каждую процедуру. Демоны выключены → это
@@ -143,16 +158,17 @@ th:first-child,td:first-child,.top{{text-align:left}}th{{color:#8b93a7;font-weig
 
 def main():
     ap = argparse.ArgumentParser(description="HTML-отчёт кухни по стадиям (read-only)")
+    ap.add_argument("--city", default="Михайлов", help="город исследования (T); всё считается относительно него")
     ap.add_argument("--out", default=str(Path(__file__).resolve().parent.parent / "praktika-kitchen.html"))
     args = ap.parse_args()
     tg_backfill.load_env()
     conn = psycopg2.connect(tg_backfill.require("DATABASE_URL"),
                             options="-c search_path=praktika,public")
     try:
-        m = fetch_metrics(conn)
-        html = render_html(m)
+        m = fetch_metrics(conn, args.city)
+        html = render_html(m, args.city)
         Path(args.out).write_text(html, encoding="utf-8")
-        print(f"HTML → {args.out}  (сообщений {m['msgs']}, кандидатов {m['new_cand']})")
+        print(f"HTML → {args.out}  (город {args.city}, сообщений {m['msgs']}, кандидатов {m['new_cand']})")
     finally:
         conn.close()
 

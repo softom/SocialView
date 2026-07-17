@@ -34,54 +34,60 @@ _OURS = ("EXISTS (SELECT 1 FROM communities co WHERE "
          "co.url = replace(replace(e.dst_ref,'tme:',''),'vk:',''))")
 
 
-def fetch_metrics(conn) -> dict:
+# каналы города исследования T — источники всех рёбер/узлов графа
+_SRC_T = "e.src_community_id IN (SELECT community_id FROM community_geo WHERE city=%(t)s)"
+
+
+def fetch_metrics(conn, city: str) -> dict:
+    """Граф ОТНОСИТЕЛЬНО города исследования T=city: рёбра только от каналов T."""
     m: dict = {}
+    p = {"t": city}
     with conn.cursor() as cur:
         cur.execute("SET search_path TO praktika,public")
 
-        # 1. Топ рёбер по mentions (~30 строк): src (name+city) → dst_ref, тип, наш ли.
+        # 1. Топ рёбер от каналов T по mentions: src (name+city) → dst_ref, тип, наш ли.
         cur.execute(f"""
             SELECT co.id, coalesce(co.name,'id'||co.id) AS name, coalesce(co.city,'—') AS city,
                    e.dst_ref, coalesce(e.dst_type,'—') AS dst_type, e.mentions, {_OURS} AS ours
             FROM community_edges e
             JOIN communities co ON co.id = e.src_community_id
+            WHERE {_SRC_T}
             ORDER BY e.mentions DESC NULLS LAST
-            LIMIT 30""")
+            LIMIT 30""", p)
         m["edges"] = cur.fetchall()
 
-        # общие счётчики: всего рёбер / всего новых кандидатов (distinct dst_ref не наших)
+        # счётчики в рамках T: рёбер от каналов T / кандидатов T (distinct dst_ref не наших)
         cur.execute(f"""SELECT
-            (SELECT count(*) FROM community_edges),
+            (SELECT count(*) FROM community_edges e WHERE {_SRC_T}),
             (SELECT count(*) FROM (
                SELECT DISTINCT e.dst_ref FROM community_edges e
-               WHERE NOT {_OURS}) t)""")
+               WHERE {_SRC_T} AND NOT {_OURS}) t)""", p)
         m["total_edges"], m["new_total"] = cur.fetchone()
 
-        # 2. Новые кандидаты — топ-20 по числу ссылающихся (distinct) каналов.
+        # 2. Кандидаты для T — топ-20 по числу ссылающихся (distinct) каналов T.
         cur.execute(f"""
             SELECT e.dst_ref, min(e.dst_type) AS dst_type,
                    count(DISTINCT e.src_community_id) AS refs,
                    sum(e.mentions) AS total_mentions
             FROM community_edges e
-            WHERE NOT {_OURS}
+            WHERE {_SRC_T} AND NOT {_OURS}
             GROUP BY e.dst_ref
             ORDER BY refs DESC, total_mentions DESC NULLS LAST
-            LIMIT 20""")
+            LIMIT 20""", p)
         m["candidates"] = cur.fetchall()
 
-        # 3. Узлы по городам: каналов, разбивка по kind, средний грубый вес.
-        cur.execute("""
-            SELECT coalesce(co.city,'—') AS city,
-                   count(*) AS channels,
-                   count(*) FILTER (WHERE co.kind='discussion')  AS discussion,
-                   count(*) FILTER (WHERE co.kind='flat_chat')   AS flat,
-                   count(*) FILTER (WHERE co.kind='broadcast')   AS broadcast,
-                   avg(cg.weight_rough) AS avg_w
-            FROM communities co
-            LEFT JOIN community_geo cg ON cg.community_id = co.id AND cg.city = co.city
-            GROUP BY 1
-            ORDER BY channels DESC""")
-        m["cities"] = cur.fetchall()
+        # 3. Узлы города T — каналы-источники: тип, вес, число исходящих кандидатов.
+        cur.execute(f"""
+            SELECT coalesce(co.name,'id'||co.id) AS name, coalesce(co.kind,'—') AS kind,
+                   cg.weight_rough AS w,
+                   count(DISTINCT e.dst_ref) FILTER (WHERE NOT {_OURS}) AS cand_refs
+            FROM community_geo cg
+            JOIN communities co ON co.id = cg.community_id
+            LEFT JOIN community_edges e ON e.src_community_id = cg.community_id
+            WHERE cg.city = %(t)s
+            GROUP BY co.id, co.name, co.kind, cg.weight_rough
+            ORDER BY cand_refs DESC NULLS LAST, w DESC NULLS LAST""", p)
+        m["channels"] = cur.fetchall()
     return m
 
 
@@ -165,7 +171,7 @@ def render_svg(edges) -> str:
     return "".join(parts)
 
 
-def render_html(m: dict) -> str:
+def render_html(m: dict, city: str) -> str:
     ts = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     fnum = lambda x: f"{x:,}".replace(",", " ")  # noqa: E731
 
@@ -173,11 +179,11 @@ def render_html(m: dict) -> str:
 
     # 1. Топ рёбер
     edge_rows = ""
-    for cid, name, city, dst_ref, dst_type, mentions, ours in m["edges"]:
+    for cid, name, ecity, dst_ref, dst_type, mentions, ours in m["edges"]:
         tag = ("<span class=chip-ours>наш</span>" if ours
                else "<span class=chip-new>кандидат</span>")
         edge_rows += (
-            f"<tr><td>{_esc(name)}</td><td class=muted>{_esc(city)}</td>"
+            f"<tr><td>{_esc(name)}</td><td class=muted>{_esc(ecity)}</td>"
             f"<td class=mono>{_esc(dst_ref)}</td><td class=muted>{_esc(dst_type)}</td>"
             f"<td>{tag}</td><td><b>{fnum(mentions or 0)}</b></td></tr>")
 
@@ -188,19 +194,18 @@ def render_html(m: dict) -> str:
             f"<tr><td class=mono>{_esc(dst_ref)}</td><td class=muted>{_esc(dst_type or '—')}</td>"
             f"<td><b>{fnum(refs)}</b></td><td class=muted>{fnum(total_mentions or 0)}</td></tr>")
 
-    # 3. Города
-    city_rows = ""
-    for city, channels, disc, flat, brd, avg_w in m["cities"]:
-        aw = f"{float(avg_w):.2f}" if avg_w is not None else "—"
-        city_rows += (
-            f"<tr><td>{_esc(city)}</td><td><b>{fnum(channels)}</b></td>"
-            f"<td>{fnum(disc)}</td><td>{fnum(flat)}</td><td>{fnum(brd)}</td>"
-            f"<td class=top>{aw}</td></tr>")
+    # 3. Каналы города T (узлы-источники)
+    chan_rows = ""
+    for name, kind, w, cand_refs in m["channels"]:
+        aw = f"{float(w):.2f}" if w is not None else "—"
+        chan_rows += (
+            f"<tr><td>{_esc(name)}</td><td class=muted>{_esc(kind)}</td>"
+            f"<td class=top>{aw}</td><td><b>{fnum(cand_refs)}</b></td></tr>")
 
     return f"""<!doctype html><html lang=ru><head><meta charset=utf-8>
 <meta name=viewport content='width=device-width,initial-scale=1'>
 <meta http-equiv='cache-control' content='no-store'>
-<title>Граф сети упоминаний</title><style>
+<title>Граф сети упоминаний — {_esc(city)}</title><style>
 body{{font-family:system-ui,sans-serif;background:#0f1115;color:#e6e6e6;margin:0;padding:24px}}
 h1{{font-size:19px;margin:0 0 2px}}h2{{font-size:14px;color:#8b93a7;margin:24px 0 8px;font-weight:600}}
 .sub{{color:#8b93a7;font-size:13px;margin:0 0 16px}}
@@ -225,12 +230,12 @@ th{{color:#8b93a7;font-weight:600;font-size:11px}}
 .note b{{color:#e6e6e6}}
 </style></head><body>
 <h1>Граф сети упоминаний · кто с кем связан</h1>
-<div class=sub>Рёбра канал→канал из community_edges · обновлено {ts} · перезагрузка раз в минуту</div>
+<div class=sub>Город исследования: <b>{_esc(city)}</b> · рёбра канал→канал от каналов города · обновлено {ts} · перезагрузка раз в минуту</div>
 
 <div class=cards>
-  <div class=card><b>{fnum(m['total_edges'])}</b><small>всего рёбер</small></div>
-  <div class="card front"><b>{fnum(m['new_total'])}</b><small>новых кандидатов (фронтир)</small></div>
-  <div class=card><b>{fnum(len(m['cities']))}</b><small>городов</small></div>
+  <div class=card><b>{fnum(m['total_edges'])}</b><small>рёбер от каналов «{_esc(city)}»</small></div>
+  <div class="card front"><b>{fnum(m['new_total'])}</b><small>кандидатов для «{_esc(city)}» (фронтир)</small></div>
+  <div class=card><b>{fnum(len(m['channels']))}</b><small>каналов города (узлов-источников)</small></div>
 </div>
 
 <h2>Топ-20 связей — node-link</h2>
@@ -245,12 +250,11 @@ th{{color:#8b93a7;font-weight:600;font-size:11px}}
 <table><tr><th>Канал-источник</th><th>город</th><th>ссылается на (dst_ref)</th>
 <th>тип</th><th>статус</th><th>упом.</th></tr>{edge_rows}</table>
 
-<h2>Новые кандидаты — фронтир расширения (топ-20 по числу ссылающихся каналов)</h2>
+<h2>Кандидаты для «{_esc(city)}» — фронтир расширения (топ-20 по числу ссылающихся каналов города)</h2>
 <table><tr><th>Кандидат (dst_ref)</th><th>тип</th><th>ссылаются каналов</th><th>всего упом.</th></tr>{cand_rows}</table>
 
-<h2>Узлы по городам</h2>
-<table><tr><th>Город</th><th>каналов</th><th>discussion</th><th>flat_chat</th><th>broadcast</th>
-<th>ср. вес (rough)</th></tr>{city_rows}</table>
+<h2>Каналы города «{_esc(city)}» — узлы-источники</h2>
+<table><tr><th>Канал</th><th>тип</th><th>вес (rough)</th><th>кандидатов исходящих</th></tr>{chan_rows}</table>
 
 <div class=note><b>Как читать:</b> рёбра — это упоминания одного канала другим (кто на кого ссылается).
 <b>Зелёные</b> узлы уже наши, <b>оранжевые</b> — внешние кандидаты, которых нет среди
@@ -262,16 +266,17 @@ communities.url; они и есть фронтир расширения сети
 
 def main():
     ap = argparse.ArgumentParser(description="HTML-отчёт графа сети упоминаний (read-only)")
+    ap.add_argument("--city", default="Михайлов", help="город исследования (T); граф строится относительно него")
     ap.add_argument("--out", default=str(Path(__file__).resolve().parent.parent / "praktika-graph.html"))
     args = ap.parse_args()
     tg_backfill.load_env()
     conn = psycopg2.connect(tg_backfill.require("DATABASE_URL"),
                             options="-c search_path=praktika,public")
     try:
-        m = fetch_metrics(conn)
-        html_out = render_html(m)
+        m = fetch_metrics(conn, args.city)
+        html_out = render_html(m, args.city)
         Path(args.out).write_text(html_out, encoding="utf-8")
-        print(f"HTML → {args.out}  (рёбер {m['total_edges']}, кандидатов {m['new_total']})")
+        print(f"HTML → {args.out}  (город {args.city}, рёбер {m['total_edges']}, кандидатов {m['new_total']})")
     finally:
         conn.close()
 
