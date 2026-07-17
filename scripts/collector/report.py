@@ -22,6 +22,31 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import tg_backfill  # noqa: E402  (load_env/require)
 
 
+# Города исследования и их слаги-транслит (хардкод). Переключатель городов в дашбордах.
+CITIES = [("Суздаль", "suzdal"), ("Скопин", "skopin"), ("Пронск", "pronsk"),
+          ("Михайлов", "mihailov"), ("Рыбное", "rybnoe")]
+
+
+def slug(city: str) -> str:
+    """Слаг города по списку CITIES; фолбэк — сам город (как есть)."""
+    for name, s in CITIES:
+        if name == city:
+            return s
+    return city
+
+
+def nav_html(city: str) -> str:
+    """Нав-бар переключателя городов + перекрёстная ссылка на граф текущего города."""
+    chips = ""
+    for name, s in CITIES:
+        cls = "chip active" if name == city else "chip"
+        chips += f"<a class='{cls}' href='praktika-kitchen-{s}.html'>{name}</a>"
+    cross = (f"<a class='chip cross' href='praktika-graph-{slug(city)}.html'>"
+             f"🕸 граф города</a>")
+    return (f"<nav class=nav><span class=navlbl>Город:</span>{chips}"
+            f"<span class=navsep></span>{cross}</nav>")
+
+
 def fetch_metrics(conn, city: str) -> dict:
     """Все выборки — ОТНОСИТЕЛЬНО города исследования T=city (не глобально)."""
     m: dict = {}
@@ -140,8 +165,17 @@ th:first-child,td:first-child,.top{{text-align:left}}th{{color:#8b93a7;font-weig
 .kchip{{display:inline-block;border:1px solid #262b36;border-radius:999px;padding:4px 12px;font-size:12.5px;margin:0 4px 4px 0}}
 .note{{color:#8b93a7;font-size:12px;margin-top:14px;max-width:720px;line-height:1.5;border-top:1px solid #262b36;padding-top:10px}}
 .note b{{color:#e6e6e6}}
+.nav{{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 18px}}
+.navlbl{{color:#8b93a7;font-size:12px;margin-right:2px}}
+.navsep{{flex:none;width:1px;height:20px;background:#262b36;margin:0 6px}}
+.chip{{display:inline-block;border:1px solid #262b36;border-radius:999px;padding:5px 13px;font-size:12.5px;color:#c7ccd6;background:#151923;text-decoration:none}}
+.chip:hover{{border-color:#3a4150;background:#1b2130}}
+.chip.active{{border-color:#b8623a;background:#1e1712;color:#f0a678;font-weight:700}}
+.chip.cross{{border-color:#2e9e5b;background:#12211a;color:#86efac}}
+.chip.cross:hover{{border-color:#3fbf72}}
 </style></head><body>
 <h1>Кухня расширения · отчёт по стадиям</h1>
+{nav_html(city)}
 <div class=sub>Город исследования: <b>{city}</b> · всё считается относительно него · обновлено {ts} · перезагрузка раз в минуту</div>
 <h2>По процедурам схемы</h2>
 <div class=flow>{flow}</div>
@@ -152,15 +186,19 @@ th:first-child,td:first-child,.top{{text-align:left}}th{{color:#8b93a7;font-weig
 <div class=note><b>Как читать:</b> цифры — сколько прошло через каждую процедуру. Демоны выключены → это
 <b>разовый пересчёт из уже собранного</b>, не поток. Зелёный блок — что Расширение нашло по ссылкам
 и что заберёт сбор при включении догона/разведки. Вес — грубый (`rough_sql_v1`); тонкий (LLM) появится с анализом.</div>
-<script>setTimeout(function(){{location.href='praktika-kitchen.html?t='+Date.now()}},60000)</script>
+<script>setTimeout(function(){{location.href='praktika-kitchen-{slug(city)}.html?t='+Date.now()}},60000)</script>
 </body></html>"""
 
 
 def main():
     ap = argparse.ArgumentParser(description="HTML-отчёт кухни по стадиям (read-only)")
     ap.add_argument("--city", default="Михайлов", help="город исследования (T); всё считается относительно него")
-    ap.add_argument("--out", default=str(Path(__file__).resolve().parent.parent / "praktika-kitchen.html"))
+    ap.add_argument("--out", default=None,
+                    help="путь HTML; по умолчанию ../praktika-kitchen-<slug>.html по --city")
     args = ap.parse_args()
+    if args.out is None:
+        args.out = str(Path(__file__).resolve().parent.parent /
+                       f"praktika-kitchen-{slug(args.city)}.html")
     tg_backfill.load_env()
     conn = psycopg2.connect(tg_backfill.require("DATABASE_URL"),
                             options="-c search_path=praktika,public")

@@ -29,6 +29,31 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import tg_backfill  # noqa: E402  (load_env/require)
 
 
+# Города исследования и их слаги-транслит (хардкод). Переключатель городов в дашбордах.
+CITIES = [("Суздаль", "suzdal"), ("Скопин", "skopin"), ("Пронск", "pronsk"),
+          ("Михайлов", "mihailov"), ("Рыбное", "rybnoe")]
+
+
+def slug(city: str) -> str:
+    """Слаг города по списку CITIES; фолбэк — сам город (как есть)."""
+    for name, s in CITIES:
+        if name == city:
+            return s
+    return city
+
+
+def nav_html(city: str) -> str:
+    """Нав-бар переключателя городов + перекрёстная ссылка на отчёт текущего города."""
+    chips = ""
+    for name, s in CITIES:
+        cls = "chip active" if name == city else "chip"
+        chips += f"<a class='{cls}' href='praktika-graph-{s}.html'>{_esc(name)}</a>"
+    cross = (f"<a class='chip cross' href='praktika-kitchen-{slug(city)}.html'>"
+             f"🍳 отчёт города</a>")
+    return (f"<nav class=nav><span class=navlbl>Город:</span>{chips}"
+            f"<span class=navsep></span>{cross}</nav>")
+
+
 # «наш ли» dst_ref: тот же критерий, что в report.py — url без префикса tme:/vk:
 _OURS = ("EXISTS (SELECT 1 FROM communities co WHERE "
          "co.url = replace(replace(e.dst_ref,'tme:',''),'vk:',''))")
@@ -228,8 +253,17 @@ th{{color:#8b93a7;font-weight:600;font-size:11px}}
 .chip-new{{background:#231a12;border:1px solid #b8623a;color:#f0a678}}
 .note{{color:#8b93a7;font-size:12px;margin-top:14px;max-width:960px;line-height:1.5;border-top:1px solid #262b36;padding-top:10px}}
 .note b{{color:#e6e6e6}}
+.nav{{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 18px}}
+.navlbl{{color:#8b93a7;font-size:12px;margin-right:2px}}
+.navsep{{flex:none;width:1px;height:20px;background:#262b36;margin:0 6px}}
+.chip{{display:inline-block;border:1px solid #262b36;border-radius:999px;padding:5px 13px;font-size:12.5px;color:#c7ccd6;background:#151923;text-decoration:none}}
+.chip:hover{{border-color:#3a4150;background:#1b2130}}
+.chip.active{{border-color:#b8623a;background:#1e1712;color:#f0a678;font-weight:700}}
+.chip.cross{{border-color:#2e9e5b;background:#12211a;color:#86efac}}
+.chip.cross:hover{{border-color:#3fbf72}}
 </style></head><body>
 <h1>Граф сети упоминаний · кто с кем связан</h1>
+{nav_html(city)}
 <div class=sub>Город исследования: <b>{_esc(city)}</b> · рёбра канал→канал от каналов города · обновлено {ts} · перезагрузка раз в минуту</div>
 
 <div class=cards>
@@ -260,15 +294,19 @@ th{{color:#8b93a7;font-weight:600;font-size:11px}}
 <b>Зелёные</b> узлы уже наши, <b>оранжевые</b> — внешние кандидаты, которых нет среди
 communities.url; они и есть фронтир расширения сети. Кандидат, на который ссылается много
 наших каналов, — сильный сигнал «взять в сбор». Вес — грубый (`rough_sql_v1`); тонкий (LLM) появится с анализом.</div>
-<script>setTimeout(function(){{location.href='praktika-graph.html?t='+Date.now()}},60000)</script>
+<script>setTimeout(function(){{location.href='praktika-graph-{slug(city)}.html?t='+Date.now()}},60000)</script>
 </body></html>"""
 
 
 def main():
     ap = argparse.ArgumentParser(description="HTML-отчёт графа сети упоминаний (read-only)")
     ap.add_argument("--city", default="Михайлов", help="город исследования (T); граф строится относительно него")
-    ap.add_argument("--out", default=str(Path(__file__).resolve().parent.parent / "praktika-graph.html"))
+    ap.add_argument("--out", default=None,
+                    help="путь HTML; по умолчанию ../praktika-graph-<slug>.html по --city")
     args = ap.parse_args()
+    if args.out is None:
+        args.out = str(Path(__file__).resolve().parent.parent /
+                       f"praktika-graph-{slug(args.city)}.html")
     tg_backfill.load_env()
     conn = psycopg2.connect(tg_backfill.require("DATABASE_URL"),
                             options="-c search_path=praktika,public")
